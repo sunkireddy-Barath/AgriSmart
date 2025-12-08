@@ -164,13 +164,4 @@ vercel dev --listen 3000
 ```
 
 
-## Contributors
-
-- Sunkireddy Barath - Team lead
-
-- Devaanand R P - Member
-
-- Kevin Joshua D - Member
-
-- Sukesh M - Member
 
