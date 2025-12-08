@@ -7,8 +7,8 @@ import {
   ScrollView,
   TouchableOpacity,
   Animated,
-  SafeAreaView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -94,12 +94,12 @@ const getSpeechLanguage = (langCode: string): string => {
     'id': 'id-ID',
     'ms': 'ms-MY',
   };
-  
+
   // If already a BCP 47 tag, return as is
   if (langCode.includes('-')) {
     return langCode;
   }
-  
+
   // Map common language codes, fallback to langCode if not found
   return langMap[langCode] || langCode;
 };
@@ -118,28 +118,28 @@ export default function VoiceAssistantScreen() {
   const handleVoiceCommand = useCallback(async (command: string) => {
     // Add user message to conversation
     setConversation(prev => [...prev, { type: 'user', text: command }]);
-    
+
     // Process voice command and get AI response
     // This would call your backend /voice/process endpoint
-    
+
     // For now, generate a simple response
     const response = `I heard you say: "${command}". How can I help you with your farming needs?`;
-    
+
     // Add assistant response to conversation
     setConversation(prev => [...prev, { type: 'assistant', text: response }]);
-    
+
     // Use Web Speech API TTS with multi-language support
     if (isWeb && typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         // Stop any ongoing speech
         window.speechSynthesis.cancel();
-        
+
         const utterance = new SpeechSynthesisUtterance(response);
         utterance.lang = getSpeechLanguage(i18n.language || 'en');
         utterance.rate = 0.9;
         utterance.pitch = 1.0;
         utterance.volume = 1.0;
-        
+
         window.speechSynthesis.speak(utterance);
       } catch (error) {
         console.error('Error in text-to-speech:', error);
@@ -152,7 +152,7 @@ export default function VoiceAssistantScreen() {
     if (isWeb && typeof window !== 'undefined') {
       // Check if Web Speech API is available
       const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      
+
       if (SpeechRecognition) {
         try {
           const recognition = new SpeechRecognition() as SpeechRecognition;
@@ -317,7 +317,7 @@ export default function VoiceAssistantScreen() {
             </View>
           ))
         )}
-        
+
         {/* Current spoken text (interim results) */}
         {spokenText && !conversation.some(msg => msg.text === spokenText && msg.type === 'user') && (
           <View style={[styles.messageBubble, styles.interimBubble]}>
@@ -334,7 +334,7 @@ export default function VoiceAssistantScreen() {
             {isListening ? 'Listening...' : 'Tap to speak'}
           </Text>
         </View>
-        
+
         <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
           <TouchableOpacity
             style={[

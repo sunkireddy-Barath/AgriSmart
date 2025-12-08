@@ -7,7 +7,7 @@ import { BACKEND_URL } from "../utils/backendUrl";
 
 export default function VoiceRecorder() {
   const [recording, setRecording] = useState<Audio.Recording | null>(null);
-  const [status, setStatus] = useState<"idle"|"recording"|"uploading"|"done"|"error">("idle");
+  const [status, setStatus] = useState<"idle" | "recording" | "uploading" | "done" | "error">("idle");
   const [transcript, setTranscript] = useState("");
   const [reply, setReply] = useState("");
 
@@ -19,9 +19,11 @@ export default function VoiceRecorder() {
         return;
       }
       await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
-      const rec = new Audio.Recording();
-      await rec.prepareToRecordAsync(Audio.RECORDING_OPTIONS_PRESET_HIGH_QUALITY);
-      await rec.startAsync();
+
+      // Use the new recording API - RecordingOptionsPresets.HIGH_QUALITY
+      const { recording: rec } = await Audio.Recording.createAsync(
+        Audio.RecordingOptionsPresets.HIGH_QUALITY
+      );
       setRecording(rec);
       setStatus("recording");
     } catch (e) {

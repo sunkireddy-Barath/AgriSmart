@@ -13,17 +13,17 @@ import indianDistricts from '../config/indianDistricts';
 export default function WeatherScreen() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
-  
+
   // Get selected state from Redux (for initialization)
   const reduxState = useAppSelector((state) => (state as any).location?.stateName);
-  
+
   // Local state for manual input
   const [selectedState, setSelectedState] = useState<string>(reduxState || '');
   const [selectedDistrict, setSelectedDistrict] = useState<string>('');
   const [stateModalVisible, setStateModalVisible] = useState(false);
   const [districtModalVisible, setDistrictModalVisible] = useState(false);
   const [availableDistricts, setAvailableDistricts] = useState<string[]>([]);
-  
+
   // Get weather data from Redux
   const weatherState = useAppSelector((state) => (state as any).weather);
   const weather = weatherState?.current;
@@ -56,7 +56,7 @@ export default function WeatherScreen() {
   // Function to fetch weather based on user input
   const loadWeatherData = async (forceRefresh: boolean = false) => {
     let locationQuery = '';
-    
+
     // Priority: District > State > Default
     // Note: Service will normalize (remove ", India" if present)
     if (selectedDistrict && selectedState) {
@@ -66,16 +66,16 @@ export default function WeatherScreen() {
     } else {
       locationQuery = 'Delhi'; // Default fallback
     }
-    
+
     dispatch(setCity(locationQuery));
     dispatch(setLoading(true));
     dispatch(setError(null));
-    
+
     try {
       // Use getWeatherData to fetch both current and forecast
       // Service will normalize the location query
       const { current, forecast: forecastData } = await getWeatherData(locationQuery, forceRefresh);
-      
+
       dispatch(setWeather(current));
       dispatch(setForecast(forecastData));
       dispatch(setError(null));
@@ -126,268 +126,268 @@ export default function WeatherScreen() {
           <Text style={styles.subtitle}>{t('weather.current')}</Text>
         </View>
 
-      {/* State and District Selection Card */}
-      <Card>
-        <Text style={styles.cardTitle}>Select Location</Text>
-        
-        {/* State Selection */}
-        <TouchableOpacity 
-          style={styles.inputField} 
-          onPress={() => setStateModalVisible(true)}
-        >
-          <Ionicons name="location" size={20} color="#60a5fa" style={{ marginRight: 8 }} />
-          <Text style={{ color: selectedState ? '#e6f7ff' : '#9aa9b8', flex: 1 }}>
-            {selectedState || 'Select State'}
-          </Text>
-          <Ionicons name="chevron-down" size={20} color="#9aa9b8" />
-        </TouchableOpacity>
+        {/* State and District Selection Card */}
+        <Card>
+          <Text style={styles.cardTitle}>Select Location</Text>
 
-        {/* State Modal */}
-        <Modal
-          visible={stateModalVisible}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setStateModalVisible(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContainer}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>Select State</Text>
-                <TouchableOpacity onPress={() => setStateModalVisible(false)}>
-                  <Ionicons name="close" size={24} color="#111827" />
-                </TouchableOpacity>
-              </View>
-              <ScrollView>
-                {Object.keys(indianDistricts).map((state) => (
-                  <TouchableOpacity
-                    key={state}
-                    style={[
-                      styles.modalItem,
-                      selectedState === state && styles.modalItemSelected
-                    ]}
-                    onPress={() => {
-                      setSelectedState(state);
-                      setStateModalVisible(false);
-                    }}
-                  >
-                    <Text style={[
-                      styles.modalItemText,
-                      selectedState === state && styles.modalItemTextSelected
-                    ]}>{state}</Text>
+          {/* State Selection */}
+          <TouchableOpacity
+            style={styles.inputField}
+            onPress={() => setStateModalVisible(true)}
+          >
+            <Ionicons name="location" size={20} color="#60a5fa" style={{ marginRight: 8 }} />
+            <Text style={{ color: selectedState ? '#e6f7ff' : '#9aa9b8', flex: 1 }}>
+              {selectedState || 'Select State'}
+            </Text>
+            <Ionicons name="chevron-down" size={20} color="#9aa9b8" />
+          </TouchableOpacity>
+
+          {/* State Modal */}
+          <Modal
+            visible={stateModalVisible}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setStateModalVisible(false)}
+          >
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalContainer}>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>Select State</Text>
+                  <TouchableOpacity onPress={() => setStateModalVisible(false)}>
+                    <Ionicons name="close" size={24} color="#111827" />
                   </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-          </View>
-        </Modal>
-
-        {/* District Selection */}
-        {selectedState && (
-          <>
-            <TouchableOpacity 
-              style={[styles.inputField, { marginTop: 12 }]} 
-              onPress={() => setDistrictModalVisible(true)}
-              disabled={availableDistricts.length === 0}
-            >
-              <Ionicons name="map" size={20} color="#60a5fa" style={{ marginRight: 8 }} />
-              <Text style={{ 
-                color: selectedDistrict ? '#e6f7ff' : '#9aa9b8', 
-                flex: 1,
-                opacity: availableDistricts.length === 0 ? 0.5 : 1
-              }}>
-                {selectedDistrict || 'Select District (Optional)'}
-              </Text>
-              <Ionicons name="chevron-down" size={20} color="#9aa9b8" />
-            </TouchableOpacity>
-
-            {/* District Modal */}
-            <Modal
-              visible={districtModalVisible}
-              transparent
-              animationType="slide"
-              onRequestClose={() => setDistrictModalVisible(false)}
-            >
-              <View style={styles.modalOverlay}>
-                <View style={styles.modalContainer}>
-                  <View style={styles.modalHeader}>
-                    <Text style={styles.modalTitle}>
-                      Select District ({selectedState})
-                    </Text>
-                    <TouchableOpacity onPress={() => setDistrictModalVisible(false)}>
-                      <Ionicons name="close" size={24} color="#111827" />
-                    </TouchableOpacity>
-                  </View>
-                  <ScrollView>
+                </View>
+                <ScrollView>
+                  {Object.keys(indianDistricts).map((state) => (
                     <TouchableOpacity
+                      key={state}
                       style={[
                         styles.modalItem,
-                        selectedDistrict === '' && styles.modalItemSelected
+                        selectedState === state && styles.modalItemSelected
                       ]}
                       onPress={() => {
-                        setSelectedDistrict('');
-                        setDistrictModalVisible(false);
+                        setSelectedState(state);
+                        setStateModalVisible(false);
                       }}
                     >
                       <Text style={[
                         styles.modalItemText,
-                        selectedDistrict === '' && styles.modalItemTextSelected
-                      ]}>No District (Use State Capital)</Text>
+                        selectedState === state && styles.modalItemTextSelected
+                      ]}>{state}</Text>
                     </TouchableOpacity>
-                    {availableDistricts.map((district) => (
+                  ))}
+                </ScrollView>
+              </View>
+            </View>
+          </Modal>
+
+          {/* District Selection */}
+          {selectedState && (
+            <>
+              <TouchableOpacity
+                style={[styles.inputField, { marginTop: 12 }]}
+                onPress={() => setDistrictModalVisible(true)}
+                disabled={availableDistricts.length === 0}
+              >
+                <Ionicons name="map" size={20} color="#60a5fa" style={{ marginRight: 8 }} />
+                <Text style={{
+                  color: selectedDistrict ? '#e6f7ff' : '#9aa9b8',
+                  flex: 1,
+                  opacity: availableDistricts.length === 0 ? 0.5 : 1
+                }}>
+                  {selectedDistrict || 'Select District (Optional)'}
+                </Text>
+                <Ionicons name="chevron-down" size={20} color="#9aa9b8" />
+              </TouchableOpacity>
+
+              {/* District Modal */}
+              <Modal
+                visible={districtModalVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setDistrictModalVisible(false)}
+              >
+                <View style={styles.modalOverlay}>
+                  <View style={styles.modalContainer}>
+                    <View style={styles.modalHeader}>
+                      <Text style={styles.modalTitle}>
+                        Select District ({selectedState})
+                      </Text>
+                      <TouchableOpacity onPress={() => setDistrictModalVisible(false)}>
+                        <Ionicons name="close" size={24} color="#111827" />
+                      </TouchableOpacity>
+                    </View>
+                    <ScrollView>
                       <TouchableOpacity
-                        key={district}
                         style={[
                           styles.modalItem,
-                          selectedDistrict === district && styles.modalItemSelected
+                          selectedDistrict === '' && styles.modalItemSelected
                         ]}
                         onPress={() => {
-                          setSelectedDistrict(district);
+                          setSelectedDistrict('');
                           setDistrictModalVisible(false);
                         }}
                       >
                         <Text style={[
                           styles.modalItemText,
-                          selectedDistrict === district && styles.modalItemTextSelected
-                        ]}>{district}</Text>
+                          selectedDistrict === '' && styles.modalItemTextSelected
+                        ]}>No District (Use State Capital)</Text>
                       </TouchableOpacity>
-                    ))}
-                  </ScrollView>
+                      {availableDistricts.map((district) => (
+                        <TouchableOpacity
+                          key={district}
+                          style={[
+                            styles.modalItem,
+                            selectedDistrict === district && styles.modalItemSelected
+                          ]}
+                          onPress={() => {
+                            setSelectedDistrict(district);
+                            setDistrictModalVisible(false);
+                          }}
+                        >
+                          <Text style={[
+                            styles.modalItemText,
+                            selectedDistrict === district && styles.modalItemTextSelected
+                          ]}>{district}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  </View>
                 </View>
-              </View>
-            </Modal>
-          </>
-        )}
-
-        {/* Fetch Weather Button */}
-        <TouchableOpacity 
-          style={[
-            styles.fetchButton, 
-            (!selectedState || loading) && styles.fetchButtonDisabled
-          ]} 
-          onPress={loadWeatherData}
-          disabled={!selectedState || loading}
-          activeOpacity={0.8}
-        >
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <>
-              <Ionicons name="cloud" size={20} color="#fff" style={{ marginRight: 8 }} />
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>
-                Get Weather
-              </Text>
+              </Modal>
             </>
           )}
-        </TouchableOpacity>
-      </Card>
 
-      <Card>
-        {loading && !weather ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#3b82f6" />
-            <Text style={styles.loadingText}>Loading weather data...</Text>
+          {/* Fetch Weather Button */}
+          <TouchableOpacity
+            style={[
+              styles.fetchButton,
+              (!selectedState || loading) && styles.fetchButtonDisabled
+            ]}
+            onPress={() => loadWeatherData()}
+            disabled={!selectedState || loading}
+            activeOpacity={0.8}
+          >
+            {loading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Ionicons name="cloud" size={20} color="#fff" style={{ marginRight: 8 }} />
+                <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>
+                  Get Weather
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </Card>
+
+        <Card>
+          {loading && !weather ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color="#3b82f6" />
+              <Text style={styles.loadingText}>Loading weather data...</Text>
+            </View>
+          ) : error ? (
+            <View style={styles.errorContainer}>
+              <Ionicons name="alert-circle" size={48} color="#ef4444" />
+              <Text style={styles.errorText}>{error}</Text>
+              <Text style={styles.errorSubtext}>Please try again later</Text>
+            </View>
+          ) : weather ? (
+            <>
+              <View style={styles.locationHeader}>
+                <Ionicons name="location" size={20} color="#3b82f6" />
+                <Text style={styles.locationText}>
+                  {selectedDistrict ? `${selectedDistrict}, ${selectedState}` : selectedState || city || 'Location'}
+                </Text>
+              </View>
+              <View style={styles.currentWeather}>
+                <Ionicons
+                  name={getIcon(weather.description, weather.icon)}
+                  size={80}
+                  color="#f59e0b"
+                />
+                <View style={styles.tempSection}>
+                  <Text style={styles.temp}>{weather.temperature}°C</Text>
+                  <Text style={styles.condition}>{weather.description}</Text>
+                  <Text style={styles.feelsLike}>Feels like {weather.feelsLike}°C</Text>
+                </View>
+              </View>
+
+              <View style={styles.statsRow}>
+                <View style={styles.statItem}>
+                  <Ionicons name="water" size={24} color="#3b82f6" />
+                  <Text style={styles.statLabel}>{t('weather.humidity')}</Text>
+                  <Text style={styles.statValue}>{weather.humidity}%</Text>
+                </View>
+                <View style={styles.statItem}>
+                  <Ionicons name="speedometer" size={24} color="#8b5cf6" />
+                  <Text style={styles.statLabel}>Wind Speed</Text>
+                  <Text style={styles.statValue}>{weather.windSpeed} km/h</Text>
+                </View>
+                <View style={styles.statItem}>
+                  <Ionicons name="water" size={24} color="#06b6d4" />
+                  <Text style={styles.statLabel}>Soil Moisture</Text>
+                  <Text style={styles.statValue}>{weather.soilMoisture?.toFixed(0) || '--'}%</Text>
+                </View>
+              </View>
+            </>
+          ) : null}
+        </Card>
+
+        <Card>
+          <Text style={styles.sectionTitle}>{t('weather.forecast')}</Text>
+
+          {loading && forecast.length === 0 ? (
+            <View style={styles.forecastLoading}>
+              <ActivityIndicator size="small" color="#3b82f6" />
+              <Text style={styles.forecastLoadingText}>Loading forecast...</Text>
+            </View>
+          ) : forecast.length > 0 ? (
+            forecast.map((day: any, index: number) => (
+              <View key={index} style={styles.forecastItem}>
+                <Text style={styles.dayText}>{day.date}</Text>
+                <Ionicons name={getIcon(day.description, day.icon) as any} size={32} color="#f59e0b" />
+                <View style={styles.forecastTempContainer}>
+                  <Text style={styles.tempText}>{day.temperature}°C</Text>
+                  {day.minTemp !== day.maxTemp && (
+                    <Text style={styles.tempRange}>
+                      {day.minTemp}° / {day.maxTemp}°
+                    </Text>
+                  )}
+                </View>
+                <Text style={styles.conditionText}>{day.description}</Text>
+              </View>
+            ))
+          ) : (
+            <Text style={styles.noForecastText}>No forecast data available</Text>
+          )}
+        </Card>
+
+        <Card>
+          <Text style={styles.sectionTitle}>Farming Tips</Text>
+
+          <View style={styles.tipItem}>
+            <Ionicons name="checkmark-circle" size={24} color="#22c55e" />
+            <Text style={styles.tipText}>
+              Weather is ideal for planting. Ensure adequate irrigation.
+            </Text>
           </View>
-        ) : error ? (
-          <View style={styles.errorContainer}>
-            <Ionicons name="alert-circle" size={48} color="#ef4444" />
-            <Text style={styles.errorText}>{error}</Text>
-            <Text style={styles.errorSubtext}>Please try again later</Text>
+
+          <View style={styles.tipItem}>
+            <Ionicons name="warning" size={24} color="#f59e0b" />
+            <Text style={styles.tipText}>
+              Day 4 forecast shows rain. Plan irrigation accordingly.
+            </Text>
           </View>
-        ) : weather ? (
-          <>
-            <View style={styles.locationHeader}>
-              <Ionicons name="location" size={20} color="#3b82f6" />
-              <Text style={styles.locationText}>
-                {selectedDistrict ? `${selectedDistrict}, ${selectedState}` : selectedState || city || 'Location'}
-              </Text>
-            </View>
-            <View style={styles.currentWeather}>
-              <Ionicons 
-                name={getIcon(weather.description, weather.icon)} 
-                size={80} 
-                color="#f59e0b" 
-              />
-              <View style={styles.tempSection}>
-                <Text style={styles.temp}>{weather.temperature}°C</Text>
-                <Text style={styles.condition}>{weather.description}</Text>
-                <Text style={styles.feelsLike}>Feels like {weather.feelsLike}°C</Text>
-              </View>
-            </View>
 
-            <View style={styles.statsRow}>
-              <View style={styles.statItem}>
-                <Ionicons name="water" size={24} color="#3b82f6" />
-                <Text style={styles.statLabel}>{t('weather.humidity')}</Text>
-                <Text style={styles.statValue}>{weather.humidity}%</Text>
-              </View>
-              <View style={styles.statItem}>
-                <Ionicons name="speedometer" size={24} color="#8b5cf6" />
-                <Text style={styles.statLabel}>Wind Speed</Text>
-                <Text style={styles.statValue}>{weather.windSpeed} km/h</Text>
-              </View>
-              <View style={styles.statItem}>
-                <Ionicons name="water" size={24} color="#06b6d4" />
-                <Text style={styles.statLabel}>Soil Moisture</Text>
-                <Text style={styles.statValue}>{weather.soilMoisture?.toFixed(0) || '--'}%</Text>
-              </View>
-            </View>
-          </>
-        ) : null}
-      </Card>
-
-      <Card>
-        <Text style={styles.sectionTitle}>{t('weather.forecast')}</Text>
-        
-        {loading && forecast.length === 0 ? (
-          <View style={styles.forecastLoading}>
-            <ActivityIndicator size="small" color="#3b82f6" />
-            <Text style={styles.forecastLoadingText}>Loading forecast...</Text>
+          <View style={styles.tipItem}>
+            <Ionicons name="leaf" size={24} color="#10b981" />
+            <Text style={styles.tipText}>
+              Current conditions are perfect for crop spraying activities.
+            </Text>
           </View>
-        ) : forecast.length > 0 ? (
-          forecast.map((day, index) => (
-            <View key={index} style={styles.forecastItem}>
-              <Text style={styles.dayText}>{day.date}</Text>
-              <Ionicons name={getIcon(day.description, day.icon) as any} size={32} color="#f59e0b" />
-              <View style={styles.forecastTempContainer}>
-                <Text style={styles.tempText}>{day.temperature}°C</Text>
-                {day.minTemp !== day.maxTemp && (
-                  <Text style={styles.tempRange}>
-                    {day.minTemp}° / {day.maxTemp}°
-                  </Text>
-                )}
-              </View>
-              <Text style={styles.conditionText}>{day.description}</Text>
-            </View>
-          ))
-        ) : (
-          <Text style={styles.noForecastText}>No forecast data available</Text>
-        )}
-      </Card>
-
-      <Card>
-        <Text style={styles.sectionTitle}>Farming Tips</Text>
-        
-        <View style={styles.tipItem}>
-          <Ionicons name="checkmark-circle" size={24} color="#22c55e" />
-          <Text style={styles.tipText}>
-            Weather is ideal for planting. Ensure adequate irrigation.
-          </Text>
-        </View>
-        
-        <View style={styles.tipItem}>
-          <Ionicons name="warning" size={24} color="#f59e0b" />
-          <Text style={styles.tipText}>
-            Day 4 forecast shows rain. Plan irrigation accordingly.
-          </Text>
-        </View>
-        
-        <View style={styles.tipItem}>
-          <Ionicons name="leaf" size={24} color="#10b981" />
-          <Text style={styles.tipText}>
-            Current conditions are perfect for crop spraying activities.
-          </Text>
-        </View>
-      </Card>
+        </Card>
       </ScrollView>
     </SafeAreaView>
   );

@@ -173,7 +173,7 @@ export default function AuthHomeScreen({ navigation }: Props) {
             You are successfully logged in!{'\n'}
             The app will automatically switch to the main application.
           </Text>
-          
+
           <TouchableOpacity
             style={styles.logoutButton}
             onPress={handleLogout}
@@ -272,6 +272,13 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 18,
     fontWeight: '600',
+  },
+  noteText: {
+    fontSize: 14,
+    color: '#9FD3FF',
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 16,
   },
 });
 

@@ -1,9 +1,12 @@
-flask
-flask-cors
-python-dotenv
-google-generativeai
-gunicorn
-requests
-google-cloud-speech
-Pillow
+# AgriSmart Gemini Backend Dependencies
+# Pin versions for reproducible builds
 
+flask==3.0.0
+flask-cors==4.0.0
+python-dotenv==1.0.0
+google-generativeai==0.8.3
+gunicorn==21.2.0
+requests==2.31.0
+google-cloud-speech==2.24.1
+Pillow==10.2.0
+protobuf==4.25.1

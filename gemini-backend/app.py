@@ -8,6 +8,7 @@ import google.generativeai as genai
 from google.cloud import speech_v1p1beta1 as speech
 from PIL import Image
 import io
+import time
 
 load_dotenv()
 
@@ -15,14 +16,28 @@ API_KEY = os.getenv("GEMINI_API_KEY")
 MODEL_NAME = os.getenv("MODEL_NAME", "gemini-2.5-flash")
 GOOGLE_APPLICATION_CREDENTIALS = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
 
-if not API_KEY:
-    raise RuntimeError("GEMINI_API_KEY missing")
+# Track service status
+SERVICE_STATUS = {
+    "gemini_configured": False,
+    "speech_configured": False,
+    "start_time": time.time()
+}
 
-# Validate API key format (Gemini keys typically start with AIza)
-if API_KEY and not API_KEY.startswith("AIza") and API_KEY != "your_real_key_here":
-    print(f"Warning: API key format may be incorrect. Gemini keys typically start with 'AIza'")
+# Configure Gemini if API key is available
+if API_KEY:
+    # Validate API key format (Gemini keys typically start with AIza)
+    if not API_KEY.startswith("AIza") and API_KEY != "your_real_key_here":
+        print(f"[WARNING] API key format may be incorrect. Gemini keys typically start with 'AIza'")
+    genai.configure(api_key=API_KEY)
+    SERVICE_STATUS["gemini_configured"] = True
+    print(f"[INFO] Gemini API configured with model: {MODEL_NAME}")
+else:
+    print("[WARNING] GEMINI_API_KEY not set. AI features will not work.")
 
-genai.configure(api_key=API_KEY)
+# Check Speech-to-Text configuration
+if GOOGLE_APPLICATION_CREDENTIALS and os.path.exists(GOOGLE_APPLICATION_CREDENTIALS):
+    SERVICE_STATUS["speech_configured"] = True
+    print(f"[INFO] Speech-to-Text configured")
 
 app = Flask(__name__)
 # Enable CORS for all routes with explicit configuration
@@ -36,8 +51,22 @@ CORS(app, resources={
 
 @app.route("/health")
 def health():
-    print(f"[DEBUG] Health check from: {request.remote_addr}")
-    return jsonify({"ok": True})
+    """Basic health check - always returns 200 if server is running"""
+    return jsonify({"ok": True, "service": "gemini-backend"})
+
+@app.route("/ready")
+def ready():
+    """Readiness check - returns detailed service status"""
+    uptime = time.time() - SERVICE_STATUS["start_time"]
+    return jsonify({
+        "ok": SERVICE_STATUS["gemini_configured"],
+        "service": "gemini-backend",
+        "gemini_ready": SERVICE_STATUS["gemini_configured"],
+        "speech_ready": SERVICE_STATUS["speech_configured"],
+        "model": MODEL_NAME,
+        "uptime_seconds": round(uptime, 2)
+    })
+
 
 @app.route("/generate", methods=["POST", "OPTIONS"])
 def generate():

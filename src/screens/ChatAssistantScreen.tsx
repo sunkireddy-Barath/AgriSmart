@@ -1,22 +1,23 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  TextInput, 
-  TouchableOpacity, 
-  FlatList, 
-  KeyboardAvoidingView, 
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  FlatList,
+  KeyboardAvoidingView,
   Platform,
-  Alert,
-  SafeAreaView
+  Alert
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { BACKEND_URL } from '../utils/backendUrl';
+
 
 // Health Test Button Component
 const HealthTestButton = () => {
   const [testing, setTesting] = useState(false);
-  
+
   return (
     <TouchableOpacity
       style={[styles.healthButton, testing && styles.healthButtonDisabled]}
@@ -25,11 +26,11 @@ const HealthTestButton = () => {
         setTesting(true);
         try {
           console.log('Testing health endpoint:', `${BACKEND_URL}/health`);
-          
+
           // Add timeout to fetch
           const controller = new AbortController();
           const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
-          
+
           const r = await fetch(`${BACKEND_URL}/health`, {
             method: 'GET',
             signal: controller.signal,
@@ -37,12 +38,12 @@ const HealthTestButton = () => {
               'Content-Type': 'application/json',
             },
           });
-          
+
           clearTimeout(timeoutId);
-          
+
           const t = await r.text();
           console.log('Health check response:', r.status, t);
-          
+
           if (r.ok) {
             Alert.alert('Health Check ✅', `Status: ${r.status}\nResponse: ${t}\n\nBackend is reachable!`);
           } else {
@@ -51,15 +52,15 @@ const HealthTestButton = () => {
         } catch (e: any) {
           console.error('Health check error:', e);
           let errorMsg = e.message || String(e);
-          
+
           if (e.name === 'AbortError') {
             errorMsg = 'Request timed out. Backend server may not be running or unreachable.';
           } else if (e.message?.includes('Network request failed') || e.message?.includes('Failed to fetch')) {
             errorMsg = `Cannot connect to backend at ${BACKEND_URL}\n\nMake sure the backend server is running.`;
           }
-          
+
           Alert.alert(
-            'Health Check ❌', 
+            'Health Check ❌',
             `Error: ${errorMsg}\n\nBackend URL: ${BACKEND_URL}\n\nPlease check:\n1. Backend server is running\n2. Correct IP address\n3. Network connectivity`
           );
         } finally {
@@ -104,7 +105,7 @@ const ChatAssistant: React.FC = () => {
 
   const sendPrompt = async (prompt: string) => {
     if (!prompt.trim()) return;
-    
+
     const userMessage = prompt.trim();
     setMessages(m => [...m, { role: 'user', text: userMessage }]);
     setInput('');
@@ -117,7 +118,7 @@ const ChatAssistant: React.FC = () => {
       // Add timeout to fetch request
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
-      
+
       const res = await fetch(`${BACKEND_URL}/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -126,7 +127,7 @@ const ChatAssistant: React.FC = () => {
       });
 
       clearTimeout(timeoutId);
-      
+
       console.log('Response status:', res.status);
       console.log('Response ok:', res.ok);
 
@@ -141,9 +142,9 @@ const ChatAssistant: React.FC = () => {
           // Not JSON, use text as is
         }
         errorText = errorText.length > 200 ? errorText.substring(0, 200) + '...' : errorText;
-        setMessages(m => [...m, { 
-          role: 'assistant', 
-          text: `❌ Server Error (${res.status}): ${errorText}\n\nPlease check if the backend server is running.` 
+        setMessages(m => [...m, {
+          role: 'assistant',
+          text: `❌ Server Error (${res.status}): ${errorText}\n\nPlease check if the backend server is running.`
         }]);
         setLoading(false);
         return;
@@ -151,24 +152,24 @@ const ChatAssistant: React.FC = () => {
 
       const json = await res.json();
       console.log('Response JSON:', json);
-      
+
       const reply = json.reply || json.message || 'No reply received';
       console.log('Extracted reply:', reply);
-      
+
       setMessages(m => [...m, { role: 'assistant', text: reply }]);
     } catch (err: any) {
       console.error('Fetch error:', err);
       let errorMessage = err.message || String(err) || 'Unknown network error';
-      
+
       if (err.name === 'AbortError') {
         errorMessage = 'Request timed out. The backend server may not be responding. Please check if the server is running.';
       } else if (err.message?.includes('Network request failed') || err.message?.includes('Failed to fetch')) {
         errorMessage = `Cannot connect to backend server at ${BACKEND_URL}.\n\nPlease ensure:\n1. Backend server is running\n2. Correct IP address and port\n3. Network connectivity`;
       }
-      
-      setMessages(m => [...m, { 
-        role: 'assistant', 
-        text: `❌ Network Error: ${errorMessage}\n\nBackend URL: ${BACKEND_URL}` 
+
+      setMessages(m => [...m, {
+        role: 'assistant',
+        text: `❌ Network Error: ${errorMessage}\n\nBackend URL: ${BACKEND_URL}`
       }]);
     } finally {
       setLoading(false);

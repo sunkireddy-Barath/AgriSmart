@@ -4,9 +4,9 @@ import {
   Text,
   ScrollView,
   StyleSheet,
-  SafeAreaView,
   TouchableOpacity,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -86,7 +86,7 @@ export default function HelpSupportScreen() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Common Issues</Text>
-          
+
           <View style={styles.faqItem}>
             <Text style={styles.faqQuestion}>How do I reset my password?</Text>
             <Text style={styles.faqAnswer}>

@@ -5,11 +5,28 @@ import os
 import pickle
 import numpy as np
 from datetime import datetime
+import time
 
 app = Flask(__name__)
-CORS(app)
+# Enable CORS with explicit configuration for mobile access
+CORS(app, resources={
+    r"/*": {
+        "origins": "*",
+        "methods": ["GET", "POST", "OPTIONS"],
+        "allow_headers": ["Content-Type", "Authorization"]
+    }
+})
 
 MODEL_PATH = os.path.join(os.path.dirname(__file__), '..', 'crop_production_rf_model.pkl')
+
+# Track service status
+SERVICE_STATUS = {
+    "model_loaded": False,
+    "model_type": None,
+    "features_count": 0,
+    "start_time": time.time(),
+    "load_error": None
+}
 
 # Load model at startup
 model = None
@@ -20,40 +37,68 @@ try:
 
     # If loader returned a dict, try to extract a model-like object
     if isinstance(loaded, dict):
-        print('Loaded object is a dict. Keys:', list(loaded.keys()))
+        print('[INFO] Loaded object is a dict. Keys:', list(loaded.keys()))
         # capture features list if present
         if 'features' in loaded:
             FEATURES = loaded['features']
-            try:
-                print(f'Found features list with length {len(FEATURES)}')
-            except Exception:
-                pass
+            SERVICE_STATUS["features_count"] = len(FEATURES) if FEATURES else 0
+            print(f'[INFO] Found features list with length {SERVICE_STATUS["features_count"]}')
         # look for common keys
         candidate = None
         for key in ('model', 'estimator', 'rf', 'pipeline'):
             if key in loaded and hasattr(loaded[key], 'predict'):
                 candidate = loaded[key]
-                print(f'Using dict["{key}"] as model')
+                SERVICE_STATUS["model_type"] = key
+                print(f'[INFO] Using dict["{key}"] as model')
                 break
         # otherwise search values
         if candidate is None:
             for k, v in loaded.items():
                 if hasattr(v, 'predict'):
                     candidate = v
-                    print(f'Using dict["{k}"] as model (first predict found)')
+                    SERVICE_STATUS["model_type"] = k
+                    print(f'[INFO] Using dict["{k}"] as model (first predict found)')
                     break
         model = candidate
     else:
         model = loaded
+        SERVICE_STATUS["model_type"] = type(loaded).__name__
 
     if model is None:
-        print('No model with predict() found inside the pickle.')
+        print('[WARNING] No model with predict() found inside the pickle.')
+        SERVICE_STATUS["load_error"] = "No predict() method found"
     else:
-        print('Model loaded and ready')
+        SERVICE_STATUS["model_loaded"] = True
+        print('[INFO] Model loaded and ready')
 
+except FileNotFoundError:
+    SERVICE_STATUS["load_error"] = f"Model file not found: {MODEL_PATH}"
+    print(f'[ERROR] {SERVICE_STATUS["load_error"]}')
 except Exception as e:
-    print('Failed to load model:', e)
+    SERVICE_STATUS["load_error"] = str(e)
+    print('[ERROR] Failed to load model:', e)
     traceback.print_exc()
+
+
+@app.route('/health')
+def health():
+    """Basic health check - returns 200 if server is running"""
+    return jsonify({"ok": True, "service": "ml-server"})
+
+
+@app.route('/ready')
+def ready():
+    """Readiness check - returns detailed model status"""
+    uptime = time.time() - SERVICE_STATUS["start_time"]
+    return jsonify({
+        "ok": SERVICE_STATUS["model_loaded"],
+        "service": "ml-server",
+        "model_loaded": SERVICE_STATUS["model_loaded"],
+        "model_type": SERVICE_STATUS["model_type"],
+        "features_count": SERVICE_STATUS["features_count"],
+        "uptime_seconds": round(uptime, 2),
+        "error": SERVICE_STATUS["load_error"]
+    })
 
 
 def build_feature_vector(payload):

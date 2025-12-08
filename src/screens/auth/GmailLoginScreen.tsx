@@ -54,14 +54,17 @@ export default function GmailLoginScreen({ navigation }: Props) {
   // - For Expo Go: https://auth.expo.io/@your-username/agrismart
   // - Or the proxy URL that will be logged in console
   const GOOGLE_WEB_CLIENT_ID = '575013924123-1jlh4r9na1f8bi5803gj5vqhk5mmblp1.apps.googleusercontent.com';
-  
+
   // Android Client ID from Google Cloud Console
   // This is required for Android devices (including Expo Go on Android)
   const ANDROID_CLIENT_ID = '575013924123-bqap57hhg7561g8npbhn5v939bq15tae.apps.googleusercontent.com';
 
-  // Create redirect URI for Expo Go (uses proxy)
+  // Create redirect URI for Expo Go
+  // Note: useProxy was removed in newer expo-auth-session versions
+  // Expo Go now handles the redirect automatically
   const redirectUri = AuthSession.makeRedirectUri({
-    useProxy: true,
+    scheme: 'agrismart',
+    path: 'auth',
   });
 
   // Log the redirect URI so you can add it to Google Cloud Console
@@ -120,7 +123,7 @@ export default function GmailLoginScreen({ navigation }: Props) {
           await AsyncStorage.setItem('farmerName', farmerData['Name'] || '');
           await AsyncStorage.setItem('farmerState', farmerData['State'] || '');
           await AsyncStorage.setItem('farmerCity', farmerData['City'] || '');
-          
+
           // Navigate to main app via AuthHome
           navigation.replace('AuthHome');
         } else {
