@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,13 +6,26 @@ import {
   SafeAreaView,
   TouchableOpacity,
   Dimensions,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import LanguageSelector from '../../components/LanguageSelector';
+
+// Mock user data for development/testing
+const MOCK_USER = {
+  userId: '999',
+  farmerName: 'Test Farmer',
+  farmerState: 'Karnataka',
+  farmerCity: 'Bangalore',
+  phoneNumber: '+919999999999',
+  authType: 'phone',
+};
 
 const { width } = Dimensions.get('window');
 
@@ -41,7 +54,35 @@ interface Props {
 
 export default function LoginSelectionScreen({ navigation }: Props) {
   const { t } = useTranslation();
-  
+  const [devLoading, setDevLoading] = useState(false);
+
+  /**
+   * Mock login for development/testing
+   * Sets mock user data in AsyncStorage and triggers navigation to main app
+   */
+  const handleMockLogin = async () => {
+    setDevLoading(true);
+    try {
+      // Store mock user data in AsyncStorage
+      await AsyncStorage.setItem('userId', MOCK_USER.userId);
+      await AsyncStorage.setItem('farmerName', MOCK_USER.farmerName);
+      await AsyncStorage.setItem('farmerState', MOCK_USER.farmerState);
+      await AsyncStorage.setItem('farmerCity', MOCK_USER.farmerCity);
+      await AsyncStorage.setItem('phoneNumber', MOCK_USER.phoneNumber);
+      await AsyncStorage.setItem('authType', MOCK_USER.authType);
+
+      console.log('Mock login successful - user data stored');
+
+      // Navigate to AuthHome which will trigger the app to switch to main app
+      navigation.replace('AuthHome');
+    } catch (error) {
+      console.error('Mock login error:', error);
+      Alert.alert('Error', 'Failed to set mock user data');
+    } finally {
+      setDevLoading(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <LinearGradient
@@ -61,7 +102,7 @@ export default function LoginSelectionScreen({ navigation }: Props) {
           <View style={styles.languageSelectorContainer}>
             <LanguageSelector />
           </View>
-          
+
           <View style={styles.iconContainer}>
             <LinearGradient
               colors={['#22c55e', '#16a34a', '#15803d'] as const}
@@ -104,6 +145,25 @@ export default function LoginSelectionScreen({ navigation }: Props) {
               </View>
               <Ionicons name="arrow-forward" size={24} color="#ffffff" />
             </LinearGradient>
+          </TouchableOpacity>
+
+          {/* Dev Login Button - for testing/development */}
+          <TouchableOpacity
+            style={styles.devLoginButton}
+            onPress={handleMockLogin}
+            activeOpacity={0.8}
+            disabled={devLoading}
+          >
+            <View style={styles.devButtonContent}>
+              {devLoading ? (
+                <ActivityIndicator size="small" color="#f59e0b" />
+              ) : (
+                <>
+                  <Ionicons name="code-slash" size={20} color="#f59e0b" />
+                  <Text style={styles.devButtonText}>Dev Login (Mock User)</Text>
+                </>
+              )}
+            </View>
           </TouchableOpacity>
 
           <Text style={styles.footerText}>
@@ -282,6 +342,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     lineHeight: 18,
     marginTop: 10,
+  },
+  devLoginButton: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.4)',
+    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    marginBottom: 20,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+  },
+  devButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  devButtonText: {
+    color: '#f59e0b',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
 

@@ -61,67 +61,62 @@ export default function DiseaseDetectionScreen() {
     }
 
     setDetecting(true);
-    
-    // Simulate detection delay for better UX
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    
+
     try {
-      // Skip API call entirely - use mock data directly
-      // This prevents any API errors from appearing
-      const result = mockDiseaseResults[Math.floor(Math.random() * mockDiseaseResults.length)];
-      
-      // Extract accuracy - handle both percentage (0-100) and decimal (0-1) formats
-      let accuracyValue = result.accuracy;
-      if (typeof accuracyValue === 'number') {
-        if (accuracyValue <= 1) {
-          accuracyValue = Math.round(accuracyValue * 100);
-        } else {
-          accuracyValue = Math.round(accuracyValue);
-        }
-      } else {
-        accuracyValue = 90; // Default accuracy
-      }
-      
-      // Format description - ensure it's in English only
-      let description = `${result.name} is a common plant disease that can affect various crops. It requires immediate attention to prevent further spread. Early detection and treatment are crucial for preventing crop loss.`;
-      
-      // Format cures - ensure array format and English only
-      let cures = Array.isArray(result.cure) ? result.cure : [];
-      if (cures.length === 0) {
-        cures = [
-          'Apply appropriate fungicide',
-          'Remove infected leaves',
-          'Improve air circulation around plants',
-          'Avoid overhead watering'
-        ];
-      }
-      
-      // Format prevention - ensure array format and English only
-      let prevention = Array.isArray(result.prevention) ? result.prevention : [];
-      if (prevention.length === 0) {
-        prevention = [
-          'Maintain proper plant spacing',
-          'Water at the base of plants',
-          'Use disease-resistant varieties',
-          'Practice crop rotation'
-        ];
-      }
-      
-      // Set result with English-only data
-      setResult({
-        disease: result.name,
-        accuracy: accuracyValue,
-        description: description,
-        cures: cures,
-        prevention: prevention,
+      // Create form data for image upload
+      const formData = new FormData();
+
+      // Get image info and create file for upload
+      const fileName = `plant_image_${Date.now()}.jpg`;
+      const file = {
+        uri: image,
+        type: 'image/jpeg',
+        name: fileName,
+      };
+
+      formData.append('image', file as any);
+
+      // Make API call to disease detection endpoint
+      const apiResponse = await fetch('http://localhost:8080/disease/detect', {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'Accept': 'application/json',
+        },
       });
-    } catch (error) {
-      // Final fallback - English only
-      const mockResult = mockDiseaseResults[0];
-      const accuracyValue = typeof mockResult.accuracy === 'number' 
+
+      const data = await apiResponse.json();
+
+      if (data.success && data.result) {
+        const result = data.result;
+
+        // Format the result for display
+        setResult({
+          disease: result.diseaseName,
+          accuracy: result.confidence,
+          description: result.description,
+          cures: result.recommendations || [],
+          prevention: result.prevention || [],
+        });
+
+        // Show success message
+        Alert.alert(
+          'Disease Detected',
+          `${result.diseaseName} detected with ${result.confidence}% confidence.`,
+          [{ text: 'OK' }]
+        );
+      } else {
+        throw new Error(data.error || 'Failed to detect disease');
+      }
+    } catch (error: any) {
+      console.error('Disease detection error:', error);
+
+      // Fallback to mock data if API fails
+      const mockResult = mockDiseaseResults[Math.floor(Math.random() * mockDiseaseResults.length)];
+      const accuracyValue = typeof mockResult.accuracy === 'number'
         ? (mockResult.accuracy <= 1 ? Math.round(mockResult.accuracy * 100) : Math.round(mockResult.accuracy))
         : 90;
-      
+
       setResult({
         disease: mockResult.name,
         accuracy: accuracyValue,
@@ -129,6 +124,12 @@ export default function DiseaseDetectionScreen() {
         cures: Array.isArray(mockResult.cure) ? mockResult.cure : [],
         prevention: Array.isArray(mockResult.prevention) ? mockResult.prevention : [],
       });
+
+      Alert.alert(
+        'Detection Issue',
+        'Using fallback detection. For accurate results, ensure the backend is running properly.',
+        [{ text: 'OK' }]
+      );
     } finally {
       setDetecting(false);
     }

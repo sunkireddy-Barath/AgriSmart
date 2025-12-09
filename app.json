@@ -10,7 +10,8 @@
       "resizeMode": "contain"
     },
     "assetBundlePatterns": [
-      "**/*"
+      "assets/**/*",
+      "src/**/*"
     ],
     "ios": {
       "supportsTablet": false,

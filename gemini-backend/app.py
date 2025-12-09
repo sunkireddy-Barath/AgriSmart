@@ -20,6 +20,7 @@ GOOGLE_APPLICATION_CREDENTIALS = os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
 SERVICE_STATUS = {
     "gemini_configured": False,
     "speech_configured": False,
+    "disease_detector_loaded": False,
     "start_time": time.time()
 }
 
@@ -38,6 +39,16 @@ else:
 if GOOGLE_APPLICATION_CREDENTIALS and os.path.exists(GOOGLE_APPLICATION_CREDENTIALS):
     SERVICE_STATUS["speech_configured"] = True
     print(f"[INFO] Speech-to-Text configured")
+
+# Initialize disease detector
+try:
+    from disease_detector import get_detector
+    detector = get_detector()
+    SERVICE_STATUS["disease_detector_loaded"] = True
+    print("[INFO] Disease detector initialized successfully")
+except Exception as e:
+    print(f"[ERROR] Failed to initialize disease detector: {e}")
+    SERVICE_STATUS["disease_detector_loaded"] = False
 
 app = Flask(__name__)
 # Enable CORS for all routes with explicit configuration
@@ -63,6 +74,7 @@ def ready():
         "service": "gemini-backend",
         "gemini_ready": SERVICE_STATUS["gemini_configured"],
         "speech_ready": SERVICE_STATUS["speech_configured"],
+        "disease_detector_ready": SERVICE_STATUS["disease_detector_loaded"],
         "model": MODEL_NAME,
         "uptime_seconds": round(uptime, 2)
     })
@@ -387,6 +399,101 @@ If the image is not clear or you cannot identify the pest, please indicate that 
             
     except Exception as e:
         print(f"[ERROR] Pest detection error: {e}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({
+            "success": False,
+            "error": str(e)
+        }), 500
+
+@app.route("/disease/detect", methods=["POST", "OPTIONS"])
+def disease_detect():
+    # Handle preflight OPTIONS request
+    if request.method == "OPTIONS":
+        return jsonify({}), 200
+
+    try:
+        print(f"[DEBUG] Disease detection request from: {request.remote_addr}")
+
+        # Check if request has JSON data or form data
+        image_data = None
+
+        if request.is_json:
+            data = request.get_json(force=True)
+            # Image can be sent as base64 string
+            image_data = data.get("image")
+        else:
+            # Check for file upload
+            if "image" in request.files:
+                file = request.files["image"]
+                if file.filename:
+                    image_data = file.read()
+
+        # Validate that we have image data
+        if not image_data:
+            return jsonify({
+                "success": False,
+                "error": "Please provide an image for disease detection"
+            }), 400
+
+        # Save image temporarily
+        import tempfile
+        import base64
+        from disease_detector import get_detector
+
+        with tempfile.NamedTemporaryFile(delete=False, suffix='.jpg') as tmp_file:
+            if isinstance(image_data, str):
+                # Handle base64 encoded image
+                if image_data.startswith('data:image'):
+                    image_data = image_data.split(',')[1]
+
+                try:
+                    image_bytes = base64.b64decode(image_data)
+                    tmp_file.write(image_bytes)
+                except Exception as e:
+                    return jsonify({
+                        "success": False,
+                        "error": "Invalid image format"
+                    }), 400
+            else:
+                # Image is already bytes
+                tmp_file.write(image_data)
+
+            tmp_path = tmp_file.name
+
+        try:
+            # Get disease detector and make prediction
+            detector = get_detector()
+            result = detector.predict(tmp_path)
+
+            return jsonify({
+                "success": True,
+                "result": {
+                    "diseaseName": result['disease_name'],
+                    "confidence": result['confidence'],
+                    "isHealthy": result['is_healthy'],
+                    "description": result['treatment']['description'],
+                    "recommendations": result['treatment']['cures'],
+                    "prevention": result['treatment']['prevention']
+                }
+            })
+
+        except Exception as model_error:
+            print(f"[ERROR] Disease detection model error: {model_error}")
+            return jsonify({
+                "success": False,
+                "error": f"Model prediction failed: {str(model_error)}"
+            }), 500
+
+        finally:
+            # Clean up temp file
+            try:
+                os.unlink(tmp_path)
+            except Exception:
+                pass
+
+    except Exception as e:
+        print(f"[ERROR] Disease detection error: {e}")
         import traceback
         traceback.print_exc()
         return jsonify({

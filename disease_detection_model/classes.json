@@ -1,0 +1,74 @@
+{
+  "classes": [
+    "Apple Scab",
+    "Apple Black Rot",
+    "Apple Cedar Apple Rust",
+    "Apple Healthy",
+    "Blueberry Healthy",
+    "Cherry Marssonina Leaf Blotch",
+    "Cherry Healthy",
+    "Corn Cercospora Leaf Spot Gray Leaf Spot",
+    "Corn Common Rust",
+    "Corn Northern Leaf Blight",
+    "Corn Healthy",
+    "Grape Black Rot",
+    "Grape Black Measles",
+    "Grape Leaf Blight",
+    "Grape Healthy",
+    "Orange Haunglongbing Citrus greening",
+    "Peach Bacterial Spot",
+    "Peach Healthy",
+    "Pepper bell Bacterial Spot",
+    "Pepper bell Healthy",
+    "Potato Early Blight",
+    "Potato Late Blight",
+    "Potato Healthy",
+    "Raspberry Healthy",
+    "Soybean Healthy",
+    "Squash Powdery Mildew",
+    "Strawberry Leaf Scorch",
+    "Strawberry Healthy",
+    "Tomato Bacterial Spot",
+    "Tomato Early Blight",
+    "Tomato Late Blight",
+    "Tomato Leaf Mold",
+    "Tomato Septoria Leaf Spot",
+    "Tomato Spider Mites Two-Spotted Spider Mite",
+    "Tomato Target Spot",
+    "Tomato Tomato Yellow Leaf Curl Virus",
+    "Tomato Tomato Mosaic Virus",
+    "Tomato Healthy",
+    "Unknown Disease"
+  ],
+  "metadata": {
+    "num_classes": 39,
+    "input_size": [224, 224],
+    "input_channels": 3,
+    "model_type": "pytorch_cnn",
+    "framework": "pytorch",
+    "version": "1.0.0",
+    "last_updated": "2025-12-09"
+  },
+  "disease_info": {
+    "Apple Scab": {
+      "type": "fungal",
+      "severity": "moderate",
+      "description": "Fungal disease affecting apple leaves and fruit"
+    },
+    "Tomato Late Blight": {
+      "type": "fungal",
+      "severity": "high",
+      "description": "Serious fungal disease that can destroy tomato crops quickly"
+    },
+    "Potato Late Blight": {
+      "type": "fungal",
+      "severity": "high",
+      "description": "Devastating disease that caused the Irish Potato Famine"
+    },
+    "Grape Black Rot": {
+      "type": "fungal",
+      "severity": "high",
+      "description": "Common fungal disease affecting grapevines"
+    }
+  }
+}
