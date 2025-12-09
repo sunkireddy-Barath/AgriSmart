@@ -219,25 +219,42 @@ export default function ProfitLossScreen() {
         </View>
 
         {result && (
-          <View style={[styles.resultCard, { marginTop: 16 }]}> 
+          <View style={styles.resultCard}> 
             <Text style={styles.resultCardTitle}>{t('profit.results')}</Text>
             
             <View style={styles.resultStatsContainer}>
-              <View style={[styles.statCard, { marginRight: 6 }]}>
-                <Text style={styles.statLabel}>{t('market.price')}</Text>
-                <Text style={styles.statValue}>₹{result.pricePer100kg.toFixed(2)}</Text>
-                <Text style={styles.statSubtext}>per 100kg</Text>
+              <View style={styles.statCard}>
+                <Text style={styles.statLabel} numberOfLines={1}>
+                  {t('market.price')}
+                </Text>
+                <Text style={styles.statValue} numberOfLines={1}>
+                  ₹{result.pricePer100kg.toFixed(2)}
+                </Text>
+                <Text style={styles.statSubtext} numberOfLines={1}>
+                  per 100kg
+                </Text>
               </View>
-              <View style={[styles.statCard, { marginLeft: 6 }]}>
-                <Text style={styles.statLabel}>{t('profit.expectedRevenue')}</Text>
-                <Text style={styles.statValue}>₹{result.revenue.toLocaleString()}</Text>
-                <Text style={styles.statSubtext}>from yield</Text>
+              <View style={styles.statCard}>
+                <Text style={styles.statLabel} numberOfLines={2}>
+                  {t('profit.expectedRevenue')}
+                </Text>
+                <Text style={styles.statValue} numberOfLines={1}>
+                  ₹{result.revenue.toLocaleString()}
+                </Text>
+                <Text style={styles.statSubtext} numberOfLines={1}>
+                  from yield
+                </Text>
               </View>
             </View>
 
             <View style={styles.profitCard}>
-              <Text style={styles.profitLabel}>{result.profit >= 0 ? t('profit.profit') : t('profit.loss')}</Text>
-              <Text style={[styles.profitValue, { color: result.profit >= 0 ? '#22c55e' : '#ef4444' }]}>
+              <Text style={styles.profitLabel} numberOfLines={1}>
+                {result.profit >= 0 ? t('profit.profit') : t('profit.loss')}
+              </Text>
+              <Text 
+                style={[styles.profitValue, { color: result.profit >= 0 ? '#22c55e' : '#ef4444' }]}
+                numberOfLines={1}
+              >
                 ₹{result.profit.toLocaleString()}
               </Text>
             </View>
@@ -377,20 +394,33 @@ export default function ProfitLossScreen() {
               
               <View style={styles.chartStatsRow}>
                 <View style={styles.chartStatItem}>
-                  <Text style={styles.chartStatLabel}>{t('profit.totalCost')}</Text>
-                  <Text style={styles.chartStatValue}>₹{(Number(totalCost) || 0).toLocaleString('en-IN')}</Text>
+                  <Text style={styles.chartStatLabel} numberOfLines={2}>
+                    {t('profit.totalCost')}
+                  </Text>
+                  <Text style={styles.chartStatValue} numberOfLines={1}>
+                    ₹{(Number(totalCost) || 0).toLocaleString('en-IN')}
+                  </Text>
                 </View>
                 <View style={styles.chartStatDivider} />
                 <View style={styles.chartStatItem}>
-                  <Text style={styles.chartStatLabel}>{result.profit >= 0 ? t('profit.profit') : t('profit.loss')}</Text>
-                  <Text style={[styles.chartStatValue, { color: result.profit >= 0 ? '#22c55e' : '#ef4444' }]}>
+                  <Text style={styles.chartStatLabel} numberOfLines={2}>
+                    {result.profit >= 0 ? t('profit.profit') : t('profit.loss')}
+                  </Text>
+                  <Text 
+                    style={[styles.chartStatValue, { color: result.profit >= 0 ? '#22c55e' : '#ef4444' }]} 
+                    numberOfLines={1}
+                  >
                     ₹{result.profit.toLocaleString('en-IN')}
                   </Text>
                 </View>
                 <View style={styles.chartStatDivider} />
                 <View style={styles.chartStatItem}>
-                  <Text style={styles.chartStatLabel}>{t('profit.expectedRevenue')}</Text>
-                  <Text style={styles.chartStatValue}>₹{result.revenue.toLocaleString('en-IN')}</Text>
+                  <Text style={styles.chartStatLabel} numberOfLines={2}>
+                    {t('profit.expectedRevenue')}
+                  </Text>
+                  <Text style={styles.chartStatValue} numberOfLines={1}>
+                    ₹{result.revenue.toLocaleString('en-IN')}
+                  </Text>
                 </View>
               </View>
 
@@ -485,52 +515,71 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 8,
+    width: '100%',
   },
   resultCardTitle: {
     fontSize: 20,
     fontWeight: '700',
     color: '#E6F7FF',
-    marginBottom: 16,
+    marginBottom: 20,
     textAlign: 'center',
+    width: '100%',
   },
   resultStatsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    alignItems: 'stretch',
+    marginBottom: 20,
+    width: '100%',
   },
   statCard: {
     flex: 1,
     backgroundColor: '#0b2433',
     borderRadius: 12,
-    padding: 16,
+    paddingVertical: 18,
+    paddingHorizontal: 12,
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#1e293b',
+    minHeight: 110,
+    maxWidth: '48%',
   },
   statLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#9aa9b8',
-    marginBottom: 8,
+    marginBottom: 10,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
+    textAlign: 'center',
+    width: '100%',
+    lineHeight: 14,
   },
   statValue: {
     fontSize: 20,
     fontWeight: '700',
     color: '#E6F7FF',
-    marginBottom: 4,
+    marginBottom: 6,
+    textAlign: 'center',
+    width: '100%',
+    lineHeight: 24,
   },
   statSubtext: {
     fontSize: 11,
     color: '#64748b',
     fontStyle: 'italic',
+    textAlign: 'center',
+    width: '100%',
+    lineHeight: 14,
   },
   profitCard: {
     backgroundColor: '#0b2433',
     borderRadius: 12,
-    padding: 20,
+    paddingVertical: 24,
+    paddingHorizontal: 20,
     alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 20,
     borderWidth: 2,
     borderColor: '#22c55e',
@@ -539,22 +588,29 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.4,
     shadowRadius: 6,
     elevation: 6,
+    width: '100%',
   },
   profitLabel: {
     fontSize: 14,
     color: '#9aa9b8',
-    marginBottom: 8,
+    marginBottom: 10,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 1,
+    textAlign: 'center',
+    width: '100%',
+    lineHeight: 18,
   },
   profitValue: {
     fontSize: 32,
     fontWeight: '800',
     color: '#22c55e',
+    textAlign: 'center',
+    width: '100%',
+    lineHeight: 40,
   },
   chartContainer: {
-    marginTop: 8,
+    marginTop: 0,
     backgroundColor: '#0b2433',
     borderRadius: 16,
     padding: 20,
@@ -565,6 +621,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.4,
     shadowRadius: 8,
     elevation: 8,
+    width: '100%',
   },
   chartTitle: {
     fontSize: 18,
@@ -573,6 +630,8 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     textAlign: 'center',
     letterSpacing: 0.5,
+    width: '100%',
+    lineHeight: 24,
   },
   chartWrapper: {
     backgroundColor: '#071837',
@@ -588,66 +647,87 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 6,
     elevation: 4,
+    width: '100%',
   },
   chartStatsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    justifyContent: 'space-between',
+    alignItems: 'stretch',
     marginTop: 20,
     marginBottom: 16,
-    paddingVertical: 16,
+    paddingVertical: 18,
+    paddingHorizontal: 12,
     backgroundColor: '#071837',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#11324a',
+    width: '100%',
   },
   chartStatItem: {
     alignItems: 'center',
+    justifyContent: 'center',
     flex: 1,
+    paddingHorizontal: 6,
+    minWidth: 0,
+    minHeight: 60,
   },
   chartStatLabel: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#9aa9b8',
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-    marginBottom: 6,
+    marginBottom: 8,
+    textAlign: 'center',
+    width: '100%',
+    lineHeight: 14,
   },
   chartStatValue: {
-    fontSize: 16,
+    fontSize: 15,
     color: '#FFFFFF',
     fontWeight: '800',
     fontFamily: 'System',
+    textAlign: 'center',
+    width: '100%',
+    lineHeight: 20,
   },
   chartStatDivider: {
     width: 1,
     backgroundColor: '#1e293b',
-    marginHorizontal: 8,
+    marginHorizontal: 6,
+    alignSelf: 'stretch',
+    minHeight: 40,
   },
   chartLegend: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 12,
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    marginTop: 16,
     paddingTop: 16,
     borderTopWidth: 1,
     borderTopColor: '#1e293b',
+    width: '100%',
+    gap: 10,
   },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginHorizontal: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     backgroundColor: '#071837',
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#11324a',
+    minHeight: 40,
   },
   legendColor: {
-    width: 20,
-    height: 20,
-    borderRadius: 5,
+    width: 18,
+    height: 18,
+    borderRadius: 4,
     borderWidth: 2,
-    marginRight: 8,
+    marginRight: 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
@@ -655,9 +735,11 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   legendText: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#FFFFFF',
     fontWeight: '700',
     letterSpacing: 0.3,
+    textAlign: 'center',
+    lineHeight: 18,
   },
 });
