@@ -11,6 +11,10 @@ if (fs.existsSync(envPath)) {
 module.exports = ({ config }) => {
   return {
     ...config,
+    plugins: [
+      ...(config.plugins || []),
+      'expo-font',
+    ],
     extra: {
       ...(config.extra || {}),
       GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
