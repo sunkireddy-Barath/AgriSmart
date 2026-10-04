@@ -1,0 +1,200 @@
+"""Login flows.
+
+Farmers never handle passwords: a one-time code is sent to their phone and the first
+successful login creates their account. Admins use email + password.
+"""
+
+import logging
+from dataclasses import dataclass
+from datetime import timedelta
+
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth.models import AuthSession, OtpCode, User
+from app.auth.schemas import TokenPair
+from app.core.config import get_settings
+from app.core.database import utcnow
+from app.core.errors import ServiceUnavailable, TooManyRequests, Unauthorized
+from app.core.language import Language
+from app.core.security import (
+    Role,
+    constant_time_equals,
+    create_access_token,
+    hash_password,
+    hash_token,
+    new_otp,
+    new_refresh_token,
+    verify_password,
+)
+from app.farmer.models import Channel, Farmer
+from app.notification.channels import DeliveryError, get_sms_sender
+
+# Verified once against a fixed hash so unknown e-mails take as long as wrong passwords.
+_DUMMY_PASSWORD_HASH = hash_password("timing-equaliser-not-a-real-password")
+
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(slots=True)
+class IssuedOtp:
+    code: str
+    expires_in: int
+
+
+async def request_otp(session: AsyncSession, phone: str) -> IssuedOtp:
+    settings = get_settings()
+    now = utcnow()
+    recent = await session.scalar(
+        select(func.count())
+        .select_from(OtpCode)
+        .where(OtpCode.phone == phone, OtpCode.created_at > now - timedelta(hours=1))
+    )
+    if (recent or 0) >= settings.otp_max_requests_per_hour:
+        raise TooManyRequests("Too many codes requested. Try again later.", code="otp_rate_limited")
+
+    code = new_otp()
+    session.add(
+        OtpCode(
+            phone=phone,
+            code_hash=hash_token(code),
+            expires_at=now + timedelta(seconds=settings.otp_ttl_seconds),
+        )
+    )
+    await session.commit()
+    try:
+        await get_sms_sender().send(
+            phone, f"AgriSmart code: {code}. Valid for 5 minutes. Do not share."
+        )
+    except DeliveryError as exc:
+        logger.warning("otp_sms_failed", extra={"reason": str(exc)})
+        raise ServiceUnavailable(
+            "The login code could not be sent", code="sms_unavailable"
+        ) from exc
+    return IssuedOtp(code=code, expires_in=settings.otp_ttl_seconds)
+
+
+async def _consume_otp(session: AsyncSession, phone: str, code: str) -> None:
+    settings = get_settings()
+    otp = await session.scalar(
+        select(OtpCode)
+        .where(OtpCode.phone == phone, OtpCode.consumed_at.is_(None), OtpCode.expires_at > utcnow())
+        .order_by(OtpCode.created_at.desc())
+        .limit(1)
+        .with_for_update()
+    )
+    if otp is None or otp.attempts >= settings.otp_max_attempts:
+        raise Unauthorized("Code expired. Request a new one.", code="otp_expired")
+    otp.attempts += 1
+    if not constant_time_equals(otp.code_hash, hash_token(code)):
+        await session.commit()  # persist the failed attempt
+        raise Unauthorized("Incorrect code", code="otp_invalid")
+    otp.consumed_at = utcnow()
+
+
+async def login_farmer(
+    session: AsyncSession, phone: str, code: str, language: Language, user_agent: str | None
+) -> TokenPair:
+    await _consume_otp(session, phone, code)
+    user, is_new = await get_or_create_farmer_user(session, phone, language, Channel.APP)
+    return await _issue_tokens(session, user, user_agent, is_new_user=is_new)
+
+
+async def get_or_create_farmer_user(
+    session: AsyncSession, phone: str, language: Language, channel: Channel
+) -> tuple[User, bool]:
+    """Shared by app login and the phone gateway (caller-ID association)."""
+    user = await session.scalar(select(User).where(User.phone == phone))
+    if user is not None:
+        if not user.is_active or user.role is not Role.FARMER:
+            raise Unauthorized("Account disabled", code="account_disabled")
+        return user, False
+    user = User(role=Role.FARMER, phone=phone)
+    session.add(user)
+    await session.flush()
+    session.add(
+        Farmer(user_id=user.id, phone=phone, preferred_language=language, primary_channel=channel)
+    )
+    await session.flush()
+    return user, True
+
+
+async def login_admin(
+    session: AsyncSession, email: str, password: str, user_agent: str | None
+) -> TokenPair:
+    user = await session.scalar(select(User).where(User.email == email.lower()))
+    if user is None or user.role is not Role.ADMIN or not user.password_hash:
+        verify_password(_DUMMY_PASSWORD_HASH, password)
+        raise Unauthorized("Invalid email or password", code="invalid_credentials")
+    if not verify_password(user.password_hash, password) or not user.is_active:
+        raise Unauthorized("Invalid email or password", code="invalid_credentials")
+    return await _issue_tokens(session, user, user_agent)
+
+
+async def refresh(session: AsyncSession, refresh_token: str, user_agent: str | None) -> TokenPair:
+    """Rotate: the presented token is revoked and a new pair is issued."""
+    auth_session = await session.scalar(
+        select(AuthSession)
+        .where(AuthSession.refresh_token_hash == hash_token(refresh_token))
+        .with_for_update()
+    )
+    if auth_session is None or auth_session.revoked_at or auth_session.expires_at <= utcnow():
+        raise Unauthorized("Session expired", code="session_expired")
+    auth_session.revoked_at = utcnow()
+    user = await session.get(User, auth_session.user_id)
+    if user is None or not user.is_active:
+        raise Unauthorized("Account disabled", code="account_disabled")
+    return await _issue_tokens(session, user, user_agent)
+
+
+async def logout(session: AsyncSession, refresh_token: str) -> None:
+    await session.execute(
+        update(AuthSession)
+        .where(AuthSession.refresh_token_hash == hash_token(refresh_token))
+        .values(revoked_at=utcnow())
+    )
+    await session.commit()
+
+
+async def _issue_tokens(
+    session: AsyncSession, user: User, user_agent: str | None, *, is_new_user: bool = False
+) -> TokenPair:
+    settings = get_settings()
+    refresh_token = new_refresh_token()
+    session.add(
+        AuthSession(
+            user_id=user.id,
+            refresh_token_hash=hash_token(refresh_token),
+            expires_at=utcnow() + timedelta(days=settings.refresh_token_ttl_days),
+            user_agent=(user_agent or "")[:255],
+        )
+    )
+    user.last_login_at = utcnow()
+    await session.commit()
+    access_token, expires_in = create_access_token(user.id, user.role)
+    return TokenPair(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        expires_in=expires_in,
+        role=user.role.value,
+        is_new_user=is_new_user,
+    )
+
+
+async def ensure_bootstrap_admin(session: AsyncSession) -> None:
+    """Create the first admin from environment variables, once."""
+    settings = get_settings()
+    if not (settings.bootstrap_admin_email and settings.bootstrap_admin_password):
+        return
+    email = settings.bootstrap_admin_email.lower()
+    if await session.scalar(select(User.id).where(User.email == email)):
+        return
+    session.add(
+        User(
+            role=Role.ADMIN,
+            email=email,
+            password_hash=hash_password(settings.bootstrap_admin_password.get_secret_value()),
+        )
+    )
+    await session.commit()

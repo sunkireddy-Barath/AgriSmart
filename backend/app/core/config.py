@@ -1,0 +1,154 @@
+"""Application settings, loaded once from environment variables (and `.env` in development).
+
+Every secret lives here and only here. Nothing in this module is ever sent to clients.
+"""
+
+import json
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=BACKEND_ROOT / ".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    # --- Runtime -------------------------------------------------------------------------
+    environment: Literal["development", "test", "production"] = "development"
+    api_prefix: str = "/api/v1"
+    # Comma-separated in the environment: CORS_ORIGINS=https://admin.example.in,https://app.example.in
+    cors_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["http://localhost:3000"]
+    )
+    log_level: str = "INFO"
+
+    # --- Database ------------------------------------------------------------------------
+    database_url: str = "postgresql+asyncpg://agrismart:agrismart@localhost:5432/agrismart"
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
+    db_pool_timeout_seconds: float = Field(10, gt=0)  # fail fast instead of piling up
+    db_echo: bool = False
+
+    # --- Auth ----------------------------------------------------------------------------
+    jwt_secret: SecretStr = SecretStr("change-me-in-production-please-32b")
+    jwt_algorithm: str = "HS256"
+    access_token_ttl_minutes: int = 30
+    refresh_token_ttl_days: int = 30
+    otp_ttl_seconds: int = 300
+    otp_max_requests_per_hour: int = 5
+    otp_max_attempts: int = 5
+    bootstrap_admin_email: str | None = None
+    bootstrap_admin_password: SecretStr | None = None
+
+    # --- Abuse protection ----------------------------------------------------------------
+    rate_limit_per_minute: int = 60
+    assistant_rate_limit_per_minute: int = 20
+    upload_max_bytes: int = 6 * 1024 * 1024
+    audio_max_bytes: int = 4 * 1024 * 1024
+
+    # --- Machine learning ----------------------------------------------------------------
+    model_dir: Path = BACKEND_ROOT.parent / "ml" / "artifacts"
+    ml_max_concurrency: int = 4
+    ml_registry_refresh_seconds: int = 60
+    image_min_confidence: float = 0.55
+
+    # --- Weather (Open-Meteo needs no key) -----------------------------------------------
+    weather_provider: Literal["open_meteo"] = "open_meteo"
+    weather_cache_ttl_minutes: int = 30
+
+    # --- Market --------------------------------------------------------------------------
+    # "import": serve prices imported from free CSV downloads (no key needed).
+    # "data_gov_in": fetch live from the OGD API (needs DATA_GOV_IN_API_KEY).
+    market_provider: Literal["import", "data_gov_in", "none"] = "import"
+    data_gov_in_api_key: SecretStr | None = None
+    market_cache_ttl_minutes: int = 180
+
+    # --- Government schemes -------------------------------------------------------------
+    # "verified_file": only the reviewed records in seeds/schemes.json.
+    # "myscheme": also sync live from the official myScheme API (key issued via API Setu).
+    scheme_provider: Literal["verified_file", "myscheme"] = "verified_file"
+    myscheme_api_url: str = "https://api.myscheme.gov.in"
+    myscheme_api_key: SecretStr | None = None
+    myscheme_categories: list[str] = ["Agriculture,Rural & Environment"]
+    scheme_sync_hours: int = Field(24, ge=1)
+
+    # --- Voice / language ----------------------------------------------------------------
+    voice_provider: Literal["sarvam", "bhashini", "local", "none"] = "none"
+    sarvam_api_key: SecretStr | None = None
+    bhashini_user_id: str | None = None
+    bhashini_api_key: SecretStr | None = None
+    bhashini_pipeline_id: str = "64392f96daac500b55c543cd"
+    local_asr_model: str = "small"
+
+    # --- LLM (optional — only for open conversation, never for facts) --------------------
+    llm_provider: Literal["none", "ollama", "gemini"] = "none"
+    ollama_url: str = "http://localhost:11434"
+    ollama_model: str = "llama3.1:8b"
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-2.0-flash"
+
+    # --- Telephony -----------------------------------------------------------------------
+    public_base_url: str = "http://localhost:8000"
+    twilio_auth_token: SecretStr | None = None
+    twilio_account_sid: str | None = None
+    twilio_phone_number: str | None = None  # E.164 caller ID for outbound alert calls
+    max_concurrent_calls: int = 20
+    max_call_seconds: int = 600
+
+    # --- Notifications -------------------------------------------------------------------
+    # "console" only logs messages (development). Production needs "twilio": without a real
+    # SMS provider no farmer can receive a login code.
+    sms_provider: Literal["console", "twilio"] = "console"
+    twilio_messaging_service_sid: str | None = None  # optional; else TWILIO_PHONE_NUMBER sends
+    expo_push_url: str = "https://exp.host/--/api/v2/push/send"
+    notification_batch_size: int = 100
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_csv(cls, value: object) -> object:
+        if isinstance(value, str):
+            if value.lstrip().startswith("["):
+                return json.loads(value)
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    settings = Settings()
+    if settings.is_production and settings.jwt_secret.get_secret_value().startswith("change-me"):
+        raise RuntimeError("JWT_SECRET must be set to a strong random value in production")
+    if settings.is_production:
+        _check_production_sms(settings)
+    return settings
+
+
+def _check_production_sms(settings: Settings) -> None:
+    if settings.sms_provider == "console":
+        raise RuntimeError(
+            "SMS_PROVIDER=console only logs messages, so farmers would never receive login "
+            "codes. Set SMS_PROVIDER=twilio (with TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and "
+            "TWILIO_PHONE_NUMBER or TWILIO_MESSAGING_SERVICE_SID)."
+        )
+    missing = [
+        name
+        for name, value in (
+            ("TWILIO_ACCOUNT_SID", settings.twilio_account_sid),
+            ("TWILIO_AUTH_TOKEN", settings.twilio_auth_token),
+        )
+        if not value
+    ]
+    if not (settings.twilio_phone_number or settings.twilio_messaging_service_sid):
+        missing.append("TWILIO_PHONE_NUMBER or TWILIO_MESSAGING_SERVICE_SID")
+    if missing:
+        raise RuntimeError(f"SMS_PROVIDER=twilio needs: {', '.join(missing)}")
