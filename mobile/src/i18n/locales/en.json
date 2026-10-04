@@ -371,7 +371,7 @@
     "invalid_image": "That photo could not be read. Please take another.",
     "image_too_small": "The photo is too small. Please move closer.",
     "file_too_large": "The photo is too large.",
-    "unsupported_media_type": "Please use a JPG or PNG photo.",
+    "unsupported_media_type": "Please use a normal photo from your camera or gallery.",
     "asr_unavailable": "Voice questions are not available yet. Please type.",
     "voice_unavailable": "The voice service is busy. Please try again or type.",
     "yield_crop_unsupported": "Yield estimates are not available for this crop yet.",
