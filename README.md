@@ -85,6 +85,19 @@ through API Setu, so live scheme sync stays off until that key is set.
 
 ## Run it locally
 
+After the one-time setup below, start everything (database, API, worker, admin, mobile)
+with one command, and stop it the same way:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start-all.ps1
+powershell -ExecutionPolicy Bypass -File .\stop-all.ps1
+```
+
+Each service opens in its own window. Scan the QR code in the "AgriSmart Mobile" window
+with Expo Go; the phone must be on the same Wi-Fi as the PC.
+
+### One-time setup
+
 Prerequisites: Python 3.12, Node 24, and PostgreSQL 16 (any local install or Docker).
 
 ```powershell
