@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     # "data_gov_in": fetch live from the OGD API (needs DATA_GOV_IN_API_KEY).
     market_provider: Literal["import", "data_gov_in", "none"] = "import"
     data_gov_in_api_key: SecretStr | None = None
+    # Override only when api.data.gov.in is blocked on your network (see deploy/data-gov-relay).
+    data_gov_in_base_url: str = "https://api.data.gov.in"
     market_cache_ttl_minutes: int = 180
 
     # --- Government schemes -------------------------------------------------------------

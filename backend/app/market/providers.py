@@ -42,14 +42,16 @@ class DataGovInProvider:
     """
 
     name = "data_gov_in"
-    _URL = "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070"
+    _RESOURCE = "resource/9ef84268-d588-465a-a308-a864a43d0070"
     # Filter parameter names as documented for this resource on the OGD API console.
     # If data.gov.in changes them, this mapping is the only place to update.
     _FILTERS = {"state": "filters[state.keyword]", "commodity": "filters[commodity]"}
     _PAGE_SIZE = 500
 
-    def __init__(self, api_key: str) -> None:
+    def __init__(self, api_key: str, base_url: str = "https://api.data.gov.in") -> None:
         self._api_key = api_key
+        # api.data.gov.in refuses connections from some networks; a relay can stand in.
+        self._url = f"{base_url.rstrip('/')}/{self._RESOURCE}"
 
     async def fetch(self, *, commodity: str, state: str | None) -> list[PriceObservation]:
         params = {
@@ -61,7 +63,7 @@ class DataGovInProvider:
         if state:
             params[self._FILTERS["state"]] = state
         try:
-            response = await get_http_client().get(self._URL, params=params, timeout=20)
+            response = await get_http_client().get(self._url, params=params, timeout=20)
             response.raise_for_status()
             records = response.json().get("records", [])
         except Exception as exc:
@@ -111,7 +113,9 @@ class NoMarketProvider:
 def get_market_provider() -> MarketPriceProvider:
     settings = get_settings()
     if settings.market_provider == "data_gov_in" and settings.data_gov_in_api_key:
-        return DataGovInProvider(settings.data_gov_in_api_key.get_secret_value())
+        return DataGovInProvider(
+            settings.data_gov_in_api_key.get_secret_value(), settings.data_gov_in_base_url
+        )
     if settings.market_provider == "import":
         return ImportedPricesProvider()
     return NoMarketProvider()
