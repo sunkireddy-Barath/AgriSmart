@@ -10,6 +10,7 @@ import asyncio
 import copy
 import logging
 import time
+from collections.abc import Callable
 from contextvars import ContextVar
 
 from app.core.config import get_settings
@@ -36,7 +37,8 @@ def _retry_seconds(error: dict) -> float:
         delay = str(detail.get("retryDelay", ""))
         if delay.endswith("s"):
             try:
-                return min(float(delay[:-1]), 300.0)
+                # Per-minute limits ask for seconds; a used-up daily limit asks for hours.
+                return min(float(delay[:-1]), 86400.0)
             except ValueError:
                 pass
     return 60.0
@@ -58,12 +60,21 @@ def api_key() -> str:
     return key.get_secret_value()
 
 
-async def generate(task: str, models: list[str], payload: dict, *, timeout: float) -> dict:
-    """The first successful `generateContent` response among `models`."""
+async def generate(
+    task: str,
+    models: list[str],
+    payload: dict,
+    *,
+    timeout: float,
+    accept: Callable[[dict], bool] | None = None,
+) -> dict:
+    """The first successful `generateContent` response among `models`. With `accept`, a
+    response it rejects (say, no audio because that model cannot speak the language) counts
+    as that model failing, and the next model is tried."""
     rounds = _PATIENT_ROUNDS if patient_mode.get() else 1
     for round_ in range(rounds):
         try:
-            return await _generate_once(task, models, payload, timeout=timeout)
+            return await _generate_once(task, models, payload, timeout=timeout, accept=accept)
         except ServiceUnavailable:
             if round_ == rounds - 1:
                 raise
@@ -73,7 +84,14 @@ async def generate(task: str, models: list[str], payload: dict, *, timeout: floa
     raise ServiceUnavailable("Gemini is unavailable", code="llm_unavailable")  # unreachable
 
 
-async def _generate_once(task: str, models: list[str], payload: dict, *, timeout: float) -> dict:
+async def _generate_once(
+    task: str,
+    models: list[str],
+    payload: dict,
+    *,
+    timeout: float,
+    accept: Callable[[dict], bool] | None,
+) -> dict:
     headers = {"x-goog-api-key": api_key()}
     now = time.monotonic()
     usable = [m for m in models if _resting.get(m, 0.0) <= now] or models[:1]
@@ -94,7 +112,11 @@ async def _generate_once(task: str, models: list[str], payload: dict, *, timeout
             status = response.status_code
             if status == 200:
                 metrics.observe_ms("gemini", task, timer.ms)
-                return response.json()
+                result = response.json()
+                if accept is None or accept(result):
+                    return result
+                logger.warning("gemini_unusable_answer", extra={"task": task, "model": model})
+                break
             if status == 429:
                 error = response.json().get("error", {}) if response.content else {}
                 _resting[model] = time.monotonic() + _retry_seconds(error)

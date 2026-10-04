@@ -118,3 +118,25 @@ async def test_spoken_clips_are_cached(monkeypatch):
     second = await service.speak("வணக்கம்", Language.TAMIL)
     other_voice = await service.speak("வணக்கம்", Language.TAMIL, VoiceStyle(gender=VoiceGender.MALE))
     assert first == second and other_voice is not None and calls == 2
+
+
+async def test_gemini_moves_on_when_a_model_cannot_speak_the_language(monkeypatch):
+    monkeypatch.setattr(core_gemini, "_resting", {})
+    tone = np.zeros(2400, dtype=np.int16)
+    audio = {"inlineData": {"mimeType": "audio/L16;rate=24000", "data": base64.b64encode(tone.tobytes()).decode()}}
+    asked: list[str] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        model = request.url.path.rsplit("/", 1)[-1].split(":")[0]
+        asked.append(model)
+        if model == "no-odia":
+            return httpx.Response(200, json={"candidates": [{"finishReason": "OTHER"}]})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [audio]}}]})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    monkeypatch.setattr(core_gemini, "get_http_client", lambda: client)
+    provider = gemini.GeminiVoiceProvider()
+    provider._tts_models = ["no-odia", "speaks-odia"]
+    speech = await provider.synthesize("ଆଜି ପାଣିପାଗ", Language.ODIA)
+    assert speech.sample_rate == 24000 and asked == ["no-odia", "speaks-odia"]
+    await client.aclose()

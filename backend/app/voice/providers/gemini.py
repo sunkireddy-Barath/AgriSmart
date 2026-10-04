@@ -85,6 +85,16 @@ def _chunks(text: str, limit: int) -> list[str]:
     return parts
 
 
+def _audio_part(result: dict) -> dict | None:
+    """The audio in a speech answer; None when the model returned none (some models cannot
+    speak every language and answer with an empty "OTHER" result instead)."""
+    try:
+        parts = result["candidates"][0]["content"]["parts"]
+    except (KeyError, IndexError, TypeError):
+        return None
+    return next((p["inlineData"] for p in parts if "inlineData" in p), None)
+
+
 def _pcm_from_part(inline: dict) -> tuple[np.ndarray, int]:
     """Gemini returns either a WAV file or raw 16-bit PCM ("audio/L16;rate=24000")."""
     data = base64.b64decode(inline["data"])
@@ -106,9 +116,11 @@ class GeminiVoiceProvider:
         self._tts_models = settings.gemini_tts_models
         self._text_models = [settings.gemini_model, *settings.gemini_fallback_models]
 
-    async def _generate(self, task: str, models: list[str], payload: dict, timeout: float) -> dict:
+    async def _generate(
+        self, task: str, models: list[str], payload: dict, timeout: float, accept=None
+    ) -> dict:
         try:
-            return await gemini.generate(task, models, payload, timeout=timeout)
+            return await gemini.generate(task, models, payload, timeout=timeout, accept=accept)
         except ServiceUnavailable as exc:
             raise ServiceUnavailable(
                 "Speech service is unreachable", code="voice_unavailable"
@@ -145,18 +157,11 @@ class GeminiVoiceProvider:
                     "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
                 },
             }
-            result = await self._generate("tts", self._tts_models, payload, timeout=60)
-            try:
-                inline = next(
-                    p["inlineData"]
-                    for p in result["candidates"][0]["content"]["parts"]
-                    if "inlineData" in p
-                )
-            except (KeyError, IndexError, StopIteration) as exc:
-                raise ServiceUnavailable(
-                    "Speech service returned no audio", code="voice_unavailable"
-                ) from exc
-            return _pcm_from_part(inline)
+            result = await self._generate(
+                "tts", self._tts_models, payload, timeout=60,
+                accept=lambda r: _audio_part(r) is not None,
+            )
+            return _pcm_from_part(_audio_part(result))
 
         pieces = [await one(p) for p in _chunks(text, _TTS_MAX_CHARS)]  # in order, gently
         rate = pieces[0][1]
