@@ -64,8 +64,9 @@ class Settings(BaseSettings):
 
     # --- Market --------------------------------------------------------------------------
     # "import": serve prices imported from free CSV downloads (no key needed).
+    # "agmarknet": live from the official Agmarknet 2.0 daily reports (no key needed).
     # "data_gov_in": fetch live from the OGD API (needs DATA_GOV_IN_API_KEY).
-    market_provider: Literal["import", "data_gov_in", "none"] = "import"
+    market_provider: Literal["import", "data_gov_in", "agmarknet", "none"] = "import"
     data_gov_in_api_key: SecretStr | None = None
     # Override only when api.data.gov.in is blocked on your network (see deploy/data-gov-relay).
     data_gov_in_base_url: str = "https://api.data.gov.in"

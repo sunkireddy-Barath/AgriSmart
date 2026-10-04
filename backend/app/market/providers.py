@@ -110,12 +110,22 @@ class NoMarketProvider:
         raise ServiceUnavailable("Market prices are not configured", code="market_unavailable")
 
 
+_agmarknet: MarketPriceProvider | None = None
+
+
 def get_market_provider() -> MarketPriceProvider:
     settings = get_settings()
     if settings.market_provider == "data_gov_in" and settings.data_gov_in_api_key:
         return DataGovInProvider(
             settings.data_gov_in_api_key.get_secret_value(), settings.data_gov_in_base_url
         )
+    if settings.market_provider == "agmarknet":
+        from app.market.agmarknet import AgmarknetProvider  # circular: it uses PriceObservation
+
+        global _agmarknet
+        if _agmarknet is None:  # one instance, so its report cache is shared
+            _agmarknet = AgmarknetProvider()
+        return _agmarknet
     if settings.market_provider == "import":
         return ImportedPricesProvider()
     return NoMarketProvider()

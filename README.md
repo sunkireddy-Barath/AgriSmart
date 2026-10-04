@@ -62,7 +62,7 @@ flowchart LR
 |---|---|---|
 | Weather, 7-day forecast, alerts | [Open-Meteo](https://open-meteo.com) (live) | No |
 | Coordinates for a typed village or district | Open-Meteo geocoding (GeoNames) | No |
-| Mandi prices | Live: data.gov.in Agmarknet API (`MARKET_PROVIDER=data_gov_in`). Or: CSV downloads from [agmarknet.gov.in](https://agmarknet.gov.in) imported via the admin or `python -m app.cli import-prices` | Free data.gov.in key for live |
+| Mandi prices | Live, no key: official Agmarknet 2.0 daily reports (`MARKET_PROVIDER=agmarknet`). Or: data.gov.in Agmarknet API (`MARKET_PROVIDER=data_gov_in`). Or: CSV downloads from [agmarknet.gov.in](https://agmarknet.gov.in) imported via the admin or `python -m app.cli import-prices` | Free data.gov.in key for live |
 | Government schemes | Curated official records (`backend/seeds/schemes.json`, each with a source link and a verification date) plus a **live myScheme sync** (`SCHEME_PROVIDER=myscheme`). New schemes are announced to farmers automatically | myScheme API key via [API Setu](https://apisetu.gov.in) |
 | Speech recognition, multi-voice TTS, translation | [Sarvam AI](https://www.sarvam.ai) (Bulbul v3, Saaras, Mayura); or [Bhashini](https://bhashini.gov.in); or local Whisper for ASR only | Sarvam or Bhashini key |
 | Crop, yield, disease and pest models | Trained here from public datasets (see [`ml/README.md`](ml/README.md)) | No |
