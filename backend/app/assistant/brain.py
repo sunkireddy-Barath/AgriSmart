@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assistant import tools
+from app.assistant.app_guide import APP_GUIDE
 from app.assistant.intents import Intent
 from app.assistant.llm import get_llm, parse_json_object
 from app.assistant.models import ChatMessage, ChatSession
@@ -28,7 +29,10 @@ from app.language.templates import render
 logger = logging.getLogger(__name__)
 
 _HISTORY_TURNS = 6
-_ROUTABLE = [i.value for i in Intent if i not in (Intent.GENERAL, Intent.GREETING)]
+# Intents the model may route to; help and small talk are answered by the model itself.
+_TOOL_INTENTS = [
+    i.value for i in Intent if i not in (Intent.GENERAL, Intent.GREETING, Intent.HELP)
+]
 
 
 def _system_prompt(ctx: FarmerContext) -> str:
@@ -36,13 +40,20 @@ def _system_prompt(ctx: FarmerContext) -> str:
     crops = ", ".join(sorted({c.crop.slug for c in ctx.active_cycles})) or "unknown"
     return (
         "You are AgriSmart, a patient agricultural assistant for small farmers in India. "
-        f"Reply ONLY in {ctx.language.native_name} ({ctx.language.value}), in 2-4 short, simple "
-        "sentences suitable for reading aloud. No markdown, no lists, no English jargon. "
+        f"Reply ONLY in {ctx.language.native_name} ({ctx.language.value}), written fully in its "
+        "own script, in 2-4 short, simple sentences suitable for reading aloud (they are "
+        "spoken). If there is more to say, offer to explain further. No markdown, no lists, "
+        "no English words "
+        "unless the farmer is speaking English. "
         f"The farmer is in {place} and grows: {crops}. "
+        "Answer general farming questions helpfully. Questions about AgriSmart itself or how to "
+        "use it must be answered only from the guide below; never invent screens or buttons. "
         "Never state market prices, weather forecasts, scheme eligibility, yields, pesticide "
-        "doses or disease diagnoses from memory — say the farmer can ask AgriSmart for those "
-        "directly. For anything risky (chemicals, health, money) advise confirming with the "
-        "local agriculture officer or Kisan Call Centre 1800-180-1551. If unsure, say so."
+        "doses or disease diagnoses from memory: say the farmer can ask AgriSmart for those "
+        "directly (for example by asking about today's weather or the onion price). For "
+        "anything risky (chemicals, health, money) advise confirming with the local "
+        "agriculture officer or Kisan Call Centre 1800-180-1551. If unsure, say so.\n\n"
+        f"AgriSmart guide:\n{APP_GUIDE}"
     )
 
 
@@ -91,10 +102,17 @@ class AgriBrain:
     ) -> tuple[Intent, tools.ToolResult]:
         catalog = await crop_catalog(session)
         nlu = understand(text, ctx.language, catalog)
+        if nlu.intent in (Intent.GENERAL, Intent.HELP) and get_llm() is not None:
+            # One model call either routes the request to a live tool or answers it (general
+            # farming questions, and "how do I use AgriSmart" from the app guide).
+            routed = await self._llm_route_or_answer(session, ctx, chat, text, nlu)
+            if isinstance(routed, tools.ToolResult):
+                return nlu.intent, routed
+            nlu = routed
         if nlu.intent is Intent.GENERAL:
-            nlu = await self._llm_classify(text, ctx, nlu)
-        if nlu.intent is Intent.GENERAL:
-            return nlu.intent, await self._converse(session, ctx, chat, text)
+            return nlu.intent, tools.ToolResult(
+                render("not_understood", ctx.language), handled_by="fallback"
+            )
 
         try:
             return nlu.intent, await tools.TOOLS[nlu.intent](session, ctx, nlu)
@@ -109,33 +127,21 @@ class AgriBrain:
                 render("error.generic", ctx.language), handled_by="fallback"
             )
 
-    async def _llm_classify(self, text: str, ctx: FarmerContext, nlu: NluResult) -> NluResult:
-        """Rules found nothing: let the LLM map the request onto a tool, if one is configured."""
-        llm = get_llm()
-        if llm is None:
-            return nlu
-        prompt = (
-            "Classify the farmer's request into exactly one intent from this list: "
-            f"{', '.join(_ROUTABLE)}, general. Answer with JSON only: "
-            '{"intent": "...", "tomorrow": true|false}'
-        )
-        try:
-            reply = await llm.complete(prompt, [{"role": "user", "content": text}], max_tokens=40)
-        except ServiceUnavailable:
-            return nlu
-        parsed = parse_json_object(reply)
-        if parsed.get("intent") in _ROUTABLE:
-            nlu.intent = Intent(parsed["intent"])
-            nlu.day_offset = 1 if parsed.get("tomorrow") is True else nlu.day_offset
-            metrics.inc("assistant_llm_routed", nlu.intent.value)
-        return nlu
+    async def _llm_route_or_answer(
+        self,
+        session: AsyncSession,
+        ctx: FarmerContext,
+        chat: ChatSession,
+        text: str,
+        nlu: NluResult,
+    ) -> NluResult | tools.ToolResult:
+        """Rules did not settle it: the model picks a live tool, or writes the answer itself.
 
-    async def _converse(
-        self, session: AsyncSession, ctx: FarmerContext, chat: ChatSession, text: str
-    ) -> tools.ToolResult:
+        Returns the NLU result to run a tool with, or the model's own answer. When the model
+        is unavailable the NLU result is returned unchanged (help then gets its fixed text).
+        """
         llm = get_llm()
-        if llm is None:
-            return tools.ToolResult(render("not_understood", ctx.language), handled_by="fallback")
+        assert llm is not None
         history = list(
             await session.scalars(
                 select(ChatMessage)
@@ -148,11 +154,28 @@ class AgriBrain:
             {"role": "assistant" if m.role == "assistant" else "user", "content": m.text}
             for m in history
         ] + [{"role": "user", "content": text}]
+        routing = (
+            "\n\nReply with JSON only. If the farmer's latest message asks for live AgriSmart "
+            f"data or an AgriSmart tool, one of: {', '.join(_TOOL_INTENTS)}, reply "
+            '{"intent": "<that name>", "tomorrow": true|false}. Otherwise reply '
+            '{"intent": "general", "answer": "<your reply>"}; this includes questions about '
+            "AgriSmart itself or how to use it, and general farming questions."
+        )
         try:
-            answer = await llm.complete(_system_prompt(ctx), messages)
+            reply = await llm.complete(_system_prompt(ctx) + routing, messages, json_mode=True)
         except ServiceUnavailable:
-            return tools.ToolResult(render("not_understood", ctx.language), handled_by="fallback")
-        return tools.ToolResult(answer, handled_by="llm")
+            return nlu
+        parsed = parse_json_object(reply)
+        intent = parsed.get("intent")
+        if intent in _TOOL_INTENTS:
+            nlu.intent = Intent(intent)
+            nlu.day_offset = 1 if parsed.get("tomorrow") is True else nlu.day_offset
+            metrics.inc("assistant_llm_routed", nlu.intent.value)
+            return nlu
+        answer = parsed.get("answer")
+        if isinstance(answer, str) and answer.strip():
+            return tools.ToolResult(answer.strip(), handled_by="llm")
+        return nlu
 
     async def _chat_session(
         self, session: AsyncSession, ctx: FarmerContext, session_id: uuid.UUID | None

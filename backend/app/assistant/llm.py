@@ -11,6 +11,7 @@ import logging
 from functools import lru_cache
 from typing import Protocol
 
+from app.core import gemini
 from app.core.config import get_settings
 from app.core.errors import ServiceUnavailable
 from app.core.http import get_http_client
@@ -23,9 +24,14 @@ class LLMProvider(Protocol):
     name: str
 
     async def complete(
-        self, system: str, messages: list[dict[str, str]], max_tokens: int = 400
+        self,
+        system: str,
+        messages: list[dict[str, str]],
+        max_tokens: int = 800,
+        json_mode: bool = False,
     ) -> str:
-        """`messages`: [{"role": "user"|"assistant", "content": ...}]"""
+        """`messages`: [{"role": "user"|"assistant", "content": ...}]. `json_mode` asks for a
+        single JSON object as the whole reply."""
         ...
 
 
@@ -39,7 +45,11 @@ class OllamaLLM:
         self._model = model
 
     async def complete(
-        self, system: str, messages: list[dict[str, str]], max_tokens: int = 400
+        self,
+        system: str,
+        messages: list[dict[str, str]],
+        max_tokens: int = 800,
+        json_mode: bool = False,
     ) -> str:
         payload = {
             "model": self._model,
@@ -47,6 +57,8 @@ class OllamaLLM:
             "stream": False,
             "options": {"num_predict": max_tokens, "temperature": 0.3},
         }
+        if json_mode:
+            payload["format"] = "json"
         data = await _post(self.name, self._url, payload, {}, timeout=60)
         return data["message"]["content"].strip()
 
@@ -54,14 +66,16 @@ class OllamaLLM:
 class GeminiLLM:
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str) -> None:
-        self._url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        )
-        self._headers = {"x-goog-api-key": api_key}
+    def __init__(self, model: str, fallback_models: list[str] | None = None) -> None:
+        # Each model has its own rate limit; a busy or rate-limited one hands over to the next.
+        self._models = [model, *(fallback_models or [])]
 
     async def complete(
-        self, system: str, messages: list[dict[str, str]], max_tokens: int = 400
+        self,
+        system: str,
+        messages: list[dict[str, str]],
+        max_tokens: int = 800,
+        json_mode: bool = False,
     ) -> str:
         payload = {
             "systemInstruction": {"parts": [{"text": system}]},
@@ -78,15 +92,10 @@ class GeminiLLM:
                 "maxOutputTokens": max_tokens,
                 "temperature": 0.3,
                 "thinkingConfig": {"thinkingBudget": 0},
+                **({"responseMimeType": "application/json"} if json_mode else {}),
             },
         }
-        data = await _post(self.name, self._url, payload, self._headers, timeout=30)
-        try:
-            parts = data["candidates"][0]["content"]["parts"]
-        except (KeyError, IndexError):
-            parts = []
-        # Newer models split one answer across several parts; thought parts are not answers.
-        text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+        text = gemini.text_of(await gemini.generate("llm", self._models, payload, timeout=30))
         if not text:
             raise ServiceUnavailable("Empty answer from language model", code="llm_unavailable")
         return text
@@ -120,7 +129,7 @@ def get_llm() -> LLMProvider | None:
     if settings.llm_provider == "ollama":
         return OllamaLLM(settings.ollama_url, settings.ollama_model)
     if settings.llm_provider == "gemini" and settings.gemini_api_key:
-        return GeminiLLM(settings.gemini_api_key.get_secret_value(), settings.gemini_model)
+        return GeminiLLM(settings.gemini_model, settings.gemini_fallback_models)
     return None
 
 

@@ -42,25 +42,33 @@ async def list_applicable(
 async def to_out(
     session: AsyncSession, schemes: list[GovernmentScheme], language: Language
 ) -> list[SchemeOut]:
-    texts = [getattr(s, f) for s in schemes for f in _TRANSLATED_FIELDS]
-    translated, complete = await translate_texts(session, texts, language)
-    iterator = iter(translated)
-    return [
-        SchemeOut(
-            id=s.id,
-            code=s.code,
-            name=(s.names or {}).get(language.value) or s.name,
-            state=s.state,
-            district=s.district,
-            **{f: next(iterator) for f in _TRANSLATED_FIELDS},
-            official_url=s.official_url,
-            source=s.source,
-            last_verified_on=s.last_verified_on,
-            is_active=s.is_active,
-            translated=complete,
-        )
+    # A reviewed name in the farmer's language wins; otherwise the name is translated too.
+    texts = [
+        text
         for s in schemes
+        for text in (s.name, *(getattr(s, f) for f in _TRANSLATED_FIELDS))
     ]
+    translated, complete = await translate_texts(session, texts, language)
+    per_scheme = 1 + len(_TRANSLATED_FIELDS)
+    out = []
+    for index, s in enumerate(schemes):
+        name, *fields = translated[index * per_scheme : (index + 1) * per_scheme]
+        out.append(
+            SchemeOut(
+                id=s.id,
+                code=s.code,
+                name=(s.names or {}).get(language.value) or name,
+                state=s.state,
+                district=s.district,
+                **dict(zip(_TRANSLATED_FIELDS, fields, strict=True)),
+                official_url=s.official_url,
+                source=s.source,
+                last_verified_on=s.last_verified_on,
+                is_active=s.is_active,
+                translated=complete,
+            )
+        )
+    return out
 
 
 def facts_for(ctx: FarmerContext) -> FarmerFacts:

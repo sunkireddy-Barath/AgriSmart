@@ -23,7 +23,7 @@ import type { AssistantAction, AssistantReply } from '@/api/types';
 import { useSession } from '@/auth/session';
 import { config } from '@/config';
 
-import { setSpeechPace, speak, stopSpeaking } from './speech';
+import { setSpeechGender, setSpeechPace, speak, stopSpeaking } from './speech';
 
 /**
  * One voice-to-voice conversation shared by the home microphone and the assistant screen:
@@ -91,7 +91,8 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setSpeechPace(profile.data?.voice_preferences.pace ?? 1);
-  }, [profile.data?.voice_preferences.pace]);
+    setSpeechGender(profile.data?.voice_preferences.gender ?? 'female');
+  }, [profile.data?.voice_preferences.pace, profile.data?.voice_preferences.gender]);
 
   const stopMonitor = () => {
     if (monitor.current) clearInterval(monitor.current);
@@ -120,7 +121,9 @@ export function ConversationProvider({ children }: { children: ReactNode }) {
         { id: newId(), role: 'assistant', text: reply.text, reply },
       ]);
       setPhase('speaking');
-      await speak(reply.text, language, reply.audio_base64, () => {
+      // The reply may be in another language than the app's (the farmer spoke Tamil while the
+      // app is in English); speak it in the language it is written in.
+      await speak(reply.text, reply.language ?? language, reply.audio_base64, () => {
         setPhase('idle');
         const navigated = runAction(reply.action);
         // Hands-free: keep the conversation going unless the answer opened another screen.

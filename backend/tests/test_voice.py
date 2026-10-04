@@ -143,7 +143,10 @@ async def test_voice_catalog_and_tts_without_provider(client, farmer):
 
 async def test_voice_conversation_turn_end_to_end(client, fake_voice, onboarded_farmer, monkeypatch):
     monkeypatch.setattr("app.voice.service.get_voice_provider", lambda: fake_voice)
-    session = (await client.post(f"{API}/voice/session", headers=onboarded_farmer, json={"language": "hi"})).json()
+    quiet = (await client.post(f"{API}/voice/session", headers=onboarded_farmer, json={"language": "hi"})).json()
+    assert quiet["greeting_audio_base64"] is None  # speech is only synthesized when asked for
+    session = (await client.post(f"{API}/voice/session", headers=onboarded_farmer,
+                                 json={"language": "hi", "speak_greeting": True})).json()
     assert session["greeting_audio_base64"] and session["capabilities"]["speech_recognition"]
     recording = write_wav(tone(1.0, 16000), 16000)
     turn = await client.post(f"{API}/voice/session/{session['session_id']}/utterance", headers=onboarded_farmer,

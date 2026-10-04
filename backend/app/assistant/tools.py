@@ -20,6 +20,7 @@ from app.core.language import localized
 from app.crop.schemas import CropInfo, CropRecommendationRequest
 from app.crop.service import crop_catalog, recommend
 from app.farmer.context import FarmerContext
+from app.language.service import translate_texts
 from app.language.templates import format_number, has_template, join_list, render
 from app.market.service import current_prices
 from app.schemes.eligibility import Eligibility
@@ -60,6 +61,15 @@ def _mm(value: float) -> float | int:
     return round(value, 1) if 0 < value < 1 else round(value)
 
 
+async def _local_name(session: AsyncSession, ctx: FarmerContext, name: str) -> str:
+    """A place or market name in the farmer's script ("Salem" -> "சேலம்"), translated once
+    and cached; the original name when no translation is available."""
+    if not name:
+        return name
+    (translated,), _ = await translate_texts(session, [name], ctx.language)
+    return translated
+
+
 async def weather(session: AsyncSession, ctx: FarmerContext, nlu: NluResult) -> ToolResult:
     if ctx.coordinates is None:
         return ToolResult(
@@ -67,7 +77,7 @@ async def weather(session: AsyncSession, ctx: FarmerContext, nlu: NluResult) -> 
             action=AssistantAction(type="open_screen", target="profile"),
         )
     report = await get_report(session, *ctx.coordinates)
-    place = ctx.location.district if ctx.location else ""
+    place = await _local_name(session, ctx, ctx.location.district if ctx.location else "")
     if nlu.day_offset == 0 or len(report.daily) < 2:
         current = report.current
         text = _t(
@@ -121,7 +131,7 @@ async def market_price(session: AsyncSession, ctx: FarmerContext, nlu: NluResult
         ctx,
         "market.price",
         crop=_crop_name(info, ctx),
-        market=best.market,
+        market=await _local_name(session, ctx, best.market),
         modal=format_number(best.modal_price),
         min=format_number(best.min_price),
         max=format_number(best.max_price),

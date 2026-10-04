@@ -9,15 +9,16 @@ from app.assistant.schemas import AssistantReply
 from app.auth.dependencies import CurrentFarmer, DbSession
 from app.core.config import get_settings
 from app.core.errors import ServiceUnavailable
-from app.core.language import Language
+from app.core.language import Language, language_of_text
 from app.core.rate_limit import rate_limit
 from app.core.uploads import read_limited
 from app.farmer.context import load_farmer_context
 from app.farmer.models import Channel
+from app.farmer.schemas import VoicePreferences
 from app.farmer.service import voice_style
 from app.language.templates import render
 from app.voice import service
-from app.voice.providers import get_voice_provider
+from app.voice.providers import VoiceStyle, get_voice_provider
 
 router = APIRouter(prefix="/voice", tags=["voice"])
 
@@ -38,6 +39,7 @@ AUDIO_TYPES = {
 
 class VoiceSessionIn(BaseModel):
     language: Language | None = None
+    speak_greeting: bool = False  # synthesizing costs a speech request; ask only if played
 
 
 class VoiceCapabilitiesOut(BaseModel):
@@ -98,6 +100,8 @@ async def voices(farmer: CurrentFarmer) -> VoicesOut:
 class SpeakIn(BaseModel):
     text: str = Field(min_length=1, max_length=1500)
     language: Language | None = None
+    # A voice preview passes the voice being tried, which may not be saved yet.
+    voice_preferences: VoicePreferences | None = None
 
 
 class SpeakOut(BaseModel):
@@ -108,9 +112,11 @@ class SpeakOut(BaseModel):
 @router.post("/tts", dependencies=[Depends(rate_limit("tts", 30))])
 async def text_to_speech(body: SpeakIn, farmer: CurrentFarmer) -> SpeakOut:
     """Speak any text (an alert, a past answer, a voice preview) in the farmer's own voice."""
-    audio = await service.speak(
-        body.text, body.language or farmer.preferred_language, voice_style(farmer)
-    )
+    style = voice_style(farmer)
+    if body.voice_preferences is not None:
+        prefs = body.voice_preferences
+        style = VoiceStyle(gender=prefs.gender, pace=prefs.pace, voice=prefs.voice)
+    audio = await service.speak(body.text, body.language or farmer.preferred_language, style)
     if audio is None:
         raise ServiceUnavailable(
             "Server speech synthesis is not configured", code="tts_unavailable"
@@ -125,7 +131,11 @@ async def start_session(
     language = body.language or farmer.preferred_language
     voice_session = await service.start_session(session, farmer, Channel.APP, language)
     greeting = render("voice.welcome", language)
-    audio = await service.speak(greeting, language, voice_style(farmer))
+    audio = (
+        await service.speak(greeting, language, voice_style(farmer))
+        if body.speak_greeting
+        else None
+    )
     return VoiceSessionOut(
         session_id=voice_session.id,
         language=language,
@@ -151,9 +161,10 @@ async def utterance(
 ) -> AssistantReply:
     """One voice turn: speech → text → AgriBrain → text → speech."""
     voice_session = await service.get_owned_session(session, farmer, session_id)
-    language = voice_session.language
     data = await read_limited(audio, get_settings().audio_max_bytes, AUDIO_TYPES)
-    transcript = await service.transcribe_recording(data, language)
+    transcript = await service.transcribe_recording(data, voice_session.language)
+    # Answer in the language the farmer actually spoke, not only the app's language.
+    language = language_of_text(transcript, voice_session.language, latin_is_english=True)
 
     ctx = await load_farmer_context(session, farmer, channel=Channel.APP, language=language)
     if not transcript:

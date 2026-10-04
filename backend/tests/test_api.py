@@ -243,6 +243,46 @@ async def test_assistant_weather_in_tamil(client, onboarded_farmer):
     assert reply["data"]["card"] == "weather"
 
 
+class ScriptedLLM:
+    """A language model that answers with a fixed reply and records what it was asked."""
+
+    name = "scripted"
+
+    def __init__(self, reply: str | None) -> None:
+        self.reply = reply
+        self.asked: list[dict] = []
+
+    async def complete(self, system, messages, max_tokens=800, json_mode=False):
+        self.asked.append({"system": system, "messages": messages, "json_mode": json_mode})
+        if self.reply is None:
+            from app.core.errors import ServiceUnavailable
+
+            raise ServiceUnavailable("down", code="llm_unavailable")
+        return self.reply
+
+
+async def test_assistant_explains_the_app_with_one_model_call(client, onboarded_farmer, monkeypatch):
+    llm = ScriptedLLM('{"intent": "general", "answer": "அக்ரிஸ்மார்ட் ஒரு இலவச விவசாய உதவியாளர்."}')
+    monkeypatch.setattr("app.assistant.brain.get_llm", lambda: llm)
+    reply = await ask(client, onboarded_farmer, "how do I use this app?", "ta")
+    assert reply["handled_by"] == "llm" and reply["text"].startswith("அக்ரிஸ்மார்ட்")
+    assert len(llm.asked) == 1 and llm.asked[0]["json_mode"]
+    assert "AgriSmart guide" in llm.asked[0]["system"] and "தமிழ்" in llm.asked[0]["system"]
+
+
+async def test_assistant_model_routes_unmatched_requests_to_live_tools(client, onboarded_farmer, monkeypatch):
+    llm = ScriptedLLM('{"intent": "weather", "tomorrow": false}')
+    monkeypatch.setattr("app.assistant.brain.get_llm", lambda: llm)
+    reply = await ask(client, onboarded_farmer, "should I carry an umbrella to the field")
+    assert reply["intent"] == "weather" and reply["handled_by"] == "tool" and "28°C" in reply["text"]
+
+
+async def test_assistant_help_without_a_model_uses_the_fixed_text(client, onboarded_farmer, monkeypatch):
+    monkeypatch.setattr("app.assistant.brain.get_llm", lambda: ScriptedLLM(None))
+    reply = await ask(client, onboarded_farmer, "help")
+    assert reply["intent"] == "help" and reply["handled_by"] == "template"
+
+
 async def test_assistant_asks_for_photo_on_app(client, onboarded_farmer):
     reply = await ask(client, onboarded_farmer, "My plant has a problem, leaves have spots")
     assert reply["intent"] == "disease_diagnosis"

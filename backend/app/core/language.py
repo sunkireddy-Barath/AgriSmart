@@ -66,13 +66,20 @@ _SCRIPTS = (
 )
 
 
-def language_of_text(text: str, preferred: Language) -> Language:
-    """The language a typed message is written in, judged by its script.
+def language_of_text(text: str, preferred: Language, *, latin_is_english: bool = False) -> Language:
+    """The language a message is written in, judged by its script.
 
     A farmer whose profile says English may still type in Hindi; answering "I did not
-    understand" would be wrong. Latin-script text keeps the preferred language, because
+    understand" would be wrong. Typed Latin-script text keeps the preferred language, because
     romanised Hindi or Tamil is common and cannot be told apart from English by script.
+    Speech transcripts are written in each language's own script, so there Latin text means
+    the farmer spoke English (`latin_is_english`).
     """
+    if latin_is_english:
+        letters = [ch for ch in text if ch.isalpha()]
+        latin = sum(ch.isascii() for ch in letters)
+        if letters and latin / len(letters) > 0.8:
+            return Language.ENGLISH
     counts: dict[tuple[Language, ...], int] = {}
     for ch in text:
         point = ord(ch)

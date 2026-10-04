@@ -6,7 +6,7 @@ import { serverSpeech, useUpdateProfile, useVoices } from '@/api/hooks';
 import type { VoiceGender, VoicePreferences } from '@/api/types';
 import { useSession } from '@/auth/session';
 import { colors, radius, spacing, touch } from '@/theme';
-import { setSpeechPace, speak, stopSpeaking } from '@/voice/speech';
+import { setSpeechGender, setSpeechPace, speak, stopSpeaking } from '@/voice/speech';
 
 import { AppText, Button, Card, Choice, Notice } from './ui';
 
@@ -17,17 +17,22 @@ const PACES = [
 ] as const;
 
 /** Lets a farmer pick how AgriSmart sounds: voice and speed, with an instant preview. */
-export function VoiceSettings({ preferences }: { preferences: VoicePreferences }) {
+export function VoiceSettings({ preferences: saved }: { preferences: VoicePreferences }) {
   const { t } = useTranslation();
   const { language } = useSession();
   const catalog = useVoices();
   const update = useUpdateProfile();
   const [previewing, setPreviewing] = useState(false);
+  // What the farmer just picked, shown and previewed at once; saving happens in the background.
+  const [picked, setPicked] = useState<Partial<VoicePreferences>>({});
+  const preferences: VoicePreferences = { ...saved, ...picked };
 
   const save = (next: Partial<VoicePreferences>) => {
     const merged = { ...preferences, ...next };
+    setPicked(merged);
     setSpeechPace(merged.pace);
-    update.mutate({ voice_preferences: merged });
+    setSpeechGender(merged.gender);
+    update.mutate({ voice_preferences: merged }, { onError: () => setPicked({}) });
   };
 
   async function preview() {
@@ -38,7 +43,8 @@ export function VoiceSettings({ preferences }: { preferences: VoicePreferences }
     }
     setPreviewing(true);
     const text = t('voice.sampleText');
-    await speak(text, language, await serverSpeech(text), () => setPreviewing(false));
+    // Preview exactly the voice on screen, even if saving it has not finished yet.
+    await speak(text, language, await serverSpeech(text, language, preferences), () => setPreviewing(false));
   }
 
   const voices = (catalog.data?.voices ?? []).filter((v) => v.gender === preferences.gender);

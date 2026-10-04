@@ -66,7 +66,7 @@ function AlertCard({ item, onRead }: { item: InboxItem; onRead: () => void }) {
     onRead();
     const text = `${item.title}. ${item.body}`;
     // The farmer's chosen AgriSmart voice when available; the phone's voice otherwise.
-    await speak(text, language, await serverSpeech(text), () => setSpeaking(false));
+    await speak(text, language, await serverSpeech(text, language), () => setSpeaking(false));
   }
 
   return (

@@ -33,7 +33,8 @@ class ChatMessageOut(BaseModel):
     ],
 )
 async def query(body: AssistantQuery, farmer: CurrentFarmer, session: DbSession) -> AssistantReply:
-    language = body.language or language_of_text(body.text, farmer.preferred_language)
+    # Answer in the language the question is written in; the app's setting is the default.
+    language = language_of_text(body.text, body.language or farmer.preferred_language)
     ctx = await load_farmer_context(session, farmer, channel=Channel.APP, language=language)
     reply = await agribrain.handle(session, ctx, body.text, body.session_id)
     if body.speak and (audio := await speak(reply.text, ctx.language, voice_style(farmer))):

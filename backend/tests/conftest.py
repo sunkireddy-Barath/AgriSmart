@@ -23,6 +23,8 @@ os.environ.update(
     BOOTSTRAP_ADMIN_EMAIL="admin@agrismart.in",
     BOOTSTRAP_ADMIN_PASSWORD="correct-horse-battery",
     VOICE_PROVIDER="none",
+    VOICE_FALLBACK_PROVIDER="none",
+    GEMINI_API_KEY="test-gemini-key",  # never a real key: tests must not reach Google
     LLM_PROVIDER="none",
     MARKET_PROVIDER="none",
     ML_REGISTRY_REFRESH_SECONDS="0",

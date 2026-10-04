@@ -23,6 +23,7 @@ interface RequestOptions {
   query?: Record<string, string | number | undefined | null>;
   headers?: Record<string, string>;
   auth?: boolean;
+  timeoutMs?: number; // default config.requestTimeoutMs
 }
 
 let refreshing: Promise<boolean> | null = null;
@@ -59,7 +60,7 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
   if (options.auth !== false && token) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), config.requestTimeoutMs);
+  const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? config.requestTimeoutMs);
   let response: Response;
   try {
     response = await fetch(url.toString(), {
@@ -72,6 +73,7 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
     // fetch rejects for offline, timeouts and also for requests it cannot build (an
     // unsupported upload body); log the real cause so the last kind is never hidden.
     if (__DEV__) console.warn(`[api] ${options.method ?? 'GET'} ${path} failed before a response:`, error);
+    if (controller.signal.aborted) throw new ApiError('timeout', 'The server took too long', 0);
     throw new ApiError('network', 'Network unavailable', 0);
   } finally {
     clearTimeout(timeout);

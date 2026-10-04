@@ -82,7 +82,10 @@ class Settings(BaseSettings):
     scheme_sync_hours: int = Field(24, ge=1)
 
     # --- Voice / language ----------------------------------------------------------------
-    voice_provider: Literal["sarvam", "bhashini", "local", "none"] = "none"
+    voice_provider: Literal["sarvam", "bhashini", "gemini", "local", "none"] = "none"
+    # Used whenever the main provider fails (for example Sarvam out of credits), so voice,
+    # male/female speech and translation keep working. "gemini" reuses GEMINI_API_KEY.
+    voice_fallback_provider: Literal["gemini", "none"] = "none"
     sarvam_api_key: SecretStr | None = None
     bhashini_user_id: str | None = None
     bhashini_api_key: SecretStr | None = None
@@ -96,6 +99,14 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     # An alias, so a retired model version never breaks the assistant.
     gemini_model: str = "gemini-flash-latest"
+    # Tried in order when a model is rate-limited (each model has its own free-tier quota).
+    gemini_fallback_models: list[str] = ["gemini-flash-lite-latest"]
+    gemini_tts_models: list[str] = [
+        "gemini-3.8-flash-tts",
+        "gemini-3.8-flash-lite-tts",
+        "gemini-3.1-flash-tts-preview",
+        "gemini-2.5-flash-preview-tts",
+    ]
 
     # --- Telephony -----------------------------------------------------------------------
     public_base_url: str = "http://localhost:8000"

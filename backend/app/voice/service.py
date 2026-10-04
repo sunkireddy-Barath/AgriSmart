@@ -1,5 +1,6 @@
 import base64
 import uuid
+from collections import OrderedDict
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +18,12 @@ MIN_SPEECH_SECONDS = 0.3
 MAX_UTTERANCE_SECONDS = 30
 
 
+# Recently spoken clips. Greetings, voice previews and repeated answers are common, and
+# speech providers are rate-limited (Gemini's free tier allows a few clips per minute).
+_SPEECH_CACHE: OrderedDict[tuple, tuple[str, str]] = OrderedDict()
+_SPEECH_CACHE_SIZE = 200
+
+
 async def speak(
     text: str, language: Language, style: VoiceStyle = DEFAULT_STYLE
 ) -> tuple[str, str] | None:
@@ -25,11 +32,20 @@ async def speak(
     provider = get_voice_provider()
     if not provider.capabilities.tts:
         return None
+    key = (text, language, style.gender, style.voice, round(style.pace, 2))
+    if (cached := _SPEECH_CACHE.get(key)) is not None:
+        _SPEECH_CACHE.move_to_end(key)
+        metrics.inc("speech_cache", "hit")
+        return cached
     try:
         speech = await provider.synthesize(text, language, style)
     except ServiceUnavailable:
         return None
-    return base64.b64encode(write_wav(speech.samples, speech.sample_rate)).decode(), "audio/wav"
+    audio = base64.b64encode(write_wav(speech.samples, speech.sample_rate)).decode(), "audio/wav"
+    _SPEECH_CACHE[key] = audio
+    if len(_SPEECH_CACHE) > _SPEECH_CACHE_SIZE:
+        _SPEECH_CACHE.popitem(last=False)
+    return audio
 
 
 async def transcribe_recording(audio: bytes, language: Language) -> str:

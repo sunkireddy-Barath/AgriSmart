@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import gemini
 from app.core.language import Language
 from app.disease.models import Disease
 from app.language.service import translate_texts
@@ -32,7 +33,7 @@ async def scheme_texts(session: AsyncSession) -> list[str]:
     return [
         text
         for s in schemes
-        for text in (s.summary, s.benefits, s.eligibility_text, s.application_process)
+        for text in (s.name, s.summary, s.benefits, s.eligibility_text, s.application_process)
         if text
     ]
 
@@ -70,6 +71,7 @@ async def warm_translations(
     Already-cached texts cost nothing, so this is safe to run repeatedly."""
     # Background work: wait out rate limits rather than fail and leave gaps in the cache.
     sarvam.patient_mode.set(True)
+    gemini.patient_mode.set(True)
     texts = await scheme_texts(session)
     if scope == "all":
         texts += await knowledge_texts(session)

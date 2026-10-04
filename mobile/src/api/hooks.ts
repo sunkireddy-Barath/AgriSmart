@@ -29,6 +29,10 @@ import type {
   YieldEstimate,
 } from './types';
 
+// Speech recognition, the answer and its speech together can take 10-20 s (longer on a
+// rate-limited free tier); plant photos go through a model. Ordinary requests keep 30 s.
+const SLOW_REQUEST_MS = 90_000;
+
 export const keys = {
   profile: ['profile'] as const,
   farms: ['farms'] as const,
@@ -62,9 +66,15 @@ export function useUpdateProfile() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (update: ProfileUpdate) => api<FarmerProfile>('/farmer/profile', { method: 'PUT', body: { ...update } }),
-    onSuccess: (profile) => {
+    onSuccess: (profile, update) => {
       client.setQueryData(keys.profile, profile);
-      void client.invalidateQueries({ queryKey: keys.weather });
+      if (update.preferred_language) {
+        // Server content (schemes, advice, weather text) is written in the farmer's language:
+        // refetch everything so nothing stays in the previous language.
+        void client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== keys.profile[0] });
+      } else {
+        void client.invalidateQueries({ queryKey: keys.weather });
+      }
     },
   });
 }
@@ -185,16 +195,23 @@ export const useDiagnosis = () =>
       const extension = mimeType.split('/')[1] ?? 'jpg';
       form.append('image', await fileForUpload(uri, `photo.${extension}`, mimeType));
       // The same request id on retry makes the server replay instead of re-running the model.
-      return api<Diagnosis>(`/${kind}/predict`, { method: 'POST', body: form, headers: { 'Idempotency-Key': requestId } });
+      return api<Diagnosis>(`/${kind}/predict`, {
+        method: 'POST',
+        body: form,
+        headers: { 'Idempotency-Key': requestId },
+        timeoutMs: SLOW_REQUEST_MS,
+      });
     },
   });
 
 // --- Assistant & voice -------------------------------------------------------------------
 
+
 export const askAssistant = (text: string, sessionId: string | null, language: Language) =>
   api<AssistantReply>('/assistant/query', {
     method: 'POST',
     body: { text, session_id: sessionId, language, speak: true },
+    timeoutMs: SLOW_REQUEST_MS,
   });
 
 export const startVoiceSession = (language: Language) =>
@@ -204,7 +221,11 @@ export async function sendUtterance(voiceSessionId: string, recordingUri: string
   const form = new FormData();
   form.append('audio', await fileForUpload(recordingUri, 'question.m4a', 'audio/mp4'));
   if (chatSessionId) form.append('chat_session_id', chatSessionId);
-  return api<AssistantReply>(`/voice/session/${voiceSessionId}/utterance`, { method: 'POST', body: form });
+  return api<AssistantReply>(`/voice/session/${voiceSessionId}/utterance`, {
+    method: 'POST',
+    body: form,
+    timeoutMs: SLOW_REQUEST_MS,
+  });
 }
 
 export const registerPushToken = (pushToken: string) =>
@@ -227,9 +248,17 @@ export const useVoices = () =>
   useQuery({ queryKey: keys.voices, queryFn: () => api<VoiceCatalog>('/voice/voices'), staleTime: 60 * 60 * 1000 });
 
 /** Server speech in the farmer's chosen voice; null when the server has no TTS. */
-export async function serverSpeech(text: string): Promise<string | null> {
+export async function serverSpeech(
+  text: string,
+  language: Language,
+  voicePreferences?: VoicePreferences,
+): Promise<string | null> {
   try {
-    const result = await api<{ audio_base64: string }>('/voice/tts', { method: 'POST', body: { text } });
+    const result = await api<{ audio_base64: string }>('/voice/tts', {
+      method: 'POST',
+      body: { text, language, voice_preferences: voicePreferences },
+      timeoutMs: SLOW_REQUEST_MS,
+    });
     return result.audio_base64;
   } catch {
     return null;
