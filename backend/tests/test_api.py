@@ -217,6 +217,16 @@ async def test_wrong_content_type_and_oversized_upload_are_rejected(client, farm
     assert huge.json()["error"]["code"] == "file_too_large"
 
 
+
+async def test_upload_without_a_specific_type_uses_the_file_extension(client, farmer, disease_model):
+    # Some phone uploaders send application/octet-stream; the extension says what it is.
+    photo = await client.post(f"{API}/disease/predict", headers=farmer,
+                              files={"image": ("photo.jpg", solid_jpeg((200, 30, 30)), "application/octet-stream")})
+    assert photo.status_code == 200, photo.text
+    disguised = await client.post(f"{API}/disease/predict", headers=farmer,
+                                  files={"image": ("x.pdf", b"%PDF-1.4", "application/octet-stream")})
+    assert disguised.json()["error"]["code"] == "unsupported_media_type"
+
 # --- AgriBrain ------------------------------------------------------------------------------
 
 async def ask(client, headers, text, language=None):

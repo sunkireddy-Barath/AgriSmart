@@ -68,7 +68,10 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
       body: isForm ? (options.body as FormData) : options.body ? JSON.stringify(options.body) : undefined,
       signal: controller.signal,
     });
-  } catch {
+  } catch (error) {
+    // fetch rejects for offline, timeouts and also for requests it cannot build (an
+    // unsupported upload body); log the real cause so the last kind is never hidden.
+    if (__DEV__) console.warn(`[api] ${options.method ?? 'GET'} ${path} failed before a response:`, error);
     throw new ApiError('network', 'Network unavailable', 0);
   } finally {
     clearTimeout(timeout);

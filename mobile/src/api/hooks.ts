@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from './client';
+import { fileForUpload } from './upload';
 import type {
   AssistantReply,
   CalendarEvent,
@@ -179,11 +180,10 @@ export interface PhotoInput {
 
 export const useDiagnosis = () =>
   useMutation({
-    mutationFn: ({ uri, mimeType, kind, requestId }: PhotoInput) => {
+    mutationFn: async ({ uri, mimeType, kind, requestId }: PhotoInput) => {
       const form = new FormData();
       const extension = mimeType.split('/')[1] ?? 'jpg';
-      // React Native's FormData accepts a file descriptor object for uploads.
-      form.append('image', { uri, name: `photo.${extension}`, type: mimeType } as unknown as Blob);
+      form.append('image', await fileForUpload(uri, `photo.${extension}`, mimeType));
       // The same request id on retry makes the server replay instead of re-running the model.
       return api<Diagnosis>(`/${kind}/predict`, { method: 'POST', body: form, headers: { 'Idempotency-Key': requestId } });
     },
@@ -200,9 +200,9 @@ export const askAssistant = (text: string, sessionId: string | null, language: L
 export const startVoiceSession = (language: Language) =>
   api<VoiceSession>('/voice/session', { method: 'POST', body: { language } });
 
-export function sendUtterance(voiceSessionId: string, recordingUri: string, chatSessionId: string | null) {
+export async function sendUtterance(voiceSessionId: string, recordingUri: string, chatSessionId: string | null) {
   const form = new FormData();
-  form.append('audio', { uri: recordingUri, name: 'question.m4a', type: 'audio/m4a' } as unknown as Blob);
+  form.append('audio', await fileForUpload(recordingUri, 'question.m4a', 'audio/mp4'));
   if (chatSessionId) form.append('chat_session_id', chatSessionId);
   return api<AssistantReply>(`/voice/session/${voiceSessionId}/utterance`, { method: 'POST', body: form });
 }
