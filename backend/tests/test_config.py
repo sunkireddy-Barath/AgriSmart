@@ -114,3 +114,13 @@ def test_production_refuses_to_start_without_a_real_sms_provider(monkeypatch):
             get_settings()
     finally:
         get_settings.cache_clear()
+
+
+def test_supabase_transaction_pooler_disables_prepared_statements():
+    from app.core.database import connect_args
+
+    pooled = connect_args("postgresql+asyncpg://u:p@aws-0-ap-south-1.pooler.supabase.com:6543/postgres")
+    assert pooled["statement_cache_size"] == 0
+    assert pooled["prepared_statement_name_func"]() != pooled["prepared_statement_name_func"]()
+    assert connect_args("postgresql+asyncpg://u:p@aws-0-ap-south-1.pooler.supabase.com:5432/postgres") == {}
+    assert connect_args("sqlite+aiosqlite:///:memory:") == {}

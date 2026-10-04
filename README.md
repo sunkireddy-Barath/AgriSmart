@@ -115,6 +115,21 @@ $env:AGRISMART_API_URL="http://127.0.0.1:8000"; npm run dev
 On Windows, use `127.0.0.1`, not `localhost`. `localhost` tries IPv6 first and adds about
 200 ms to every new connection.
 
+### Using Supabase as the database
+
+Supabase is plain PostgreSQL, so only `DATABASE_URL` changes. In the Supabase dashboard,
+click **Connect** and copy the **Session pooler** string (port 5432). Put it in
+`backend/.env` with the `+asyncpg` driver:
+
+```
+DATABASE_URL=postgresql+asyncpg://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+```
+
+Then run `alembic upgrade head` and `python -m app.cli seed` as above. The transaction
+pooler (port 6543) also works; the backend turns off prepared statements for it
+automatically. The backend owns the schema through Alembic, so use a Supabase project
+(or an empty database) that is not shared with other apps' tables.
+
 ## Deploy (Docker, load-balanced)
 
 ```bash

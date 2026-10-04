@@ -5,6 +5,7 @@ yields or treatments. Those come from APIs, the database, rules and ML models. T
 only rephrases, explains and handles questions no tool covers.
 """
 
+import asyncio
 import json
 import logging
 from functools import lru_cache
@@ -71,23 +72,39 @@ class GeminiLLM:
                 }
                 for m in messages
             ],
-            "generationConfig": {"maxOutputTokens": max_tokens, "temperature": 0.3},
+            # Thinking models spend the output budget on reasoning first; a 40-token routing
+            # call then returns no text at all. These answers are short and need none.
+            "generationConfig": {
+                "maxOutputTokens": max_tokens,
+                "temperature": 0.3,
+                "thinkingConfig": {"thinkingBudget": 0},
+            },
         }
         data = await _post(self.name, self._url, payload, self._headers, timeout=30)
         try:
-            return data["candidates"][0]["content"]["parts"][0]["text"].strip()
-        except (KeyError, IndexError) as exc:
-            raise ServiceUnavailable(
-                "Empty answer from language model", code="llm_unavailable"
-            ) from exc
+            parts = data["candidates"][0]["content"]["parts"]
+        except (KeyError, IndexError):
+            parts = []
+        # Newer models split one answer across several parts; thought parts are not answers.
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+        if not text:
+            raise ServiceUnavailable("Empty answer from language model", code="llm_unavailable")
+        return text
+
+
+_RETRY_STATUSES = {429, 500, 502, 503, 504}  # brief overloads; worth one more try
 
 
 async def _post(provider: str, url: str, payload: dict, headers: dict, timeout: float) -> dict:
     try:
         with Timer() as timer:
-            response = await get_http_client().post(
-                url, json=payload, headers=headers, timeout=timeout
-            )
+            for attempt in range(2):
+                response = await get_http_client().post(
+                    url, json=payload, headers=headers, timeout=timeout
+                )
+                if response.status_code not in _RETRY_STATUSES or attempt:
+                    break
+                await asyncio.sleep(1.5)
             response.raise_for_status()
         metrics.observe_ms("llm_latency", provider, timer.ms)
         return response.json()

@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 import app.models  # noqa: F401  — registers every table on Base.metadata
 from app.core.config import get_settings
-from app.core.database import Base
+from app.core.database import Base, connect_args
 
 target_metadata = Base.metadata
 
@@ -34,7 +34,8 @@ def _run_sync(connection: Connection) -> None:
 
 
 async def run_online() -> None:
-    engine = create_async_engine(get_settings().database_url)
+    url = get_settings().database_url
+    engine = create_async_engine(url, connect_args=connect_args(url))
     async with engine.connect() as connection:
         await connection.run_sync(_run_sync)
     await engine.dispose()

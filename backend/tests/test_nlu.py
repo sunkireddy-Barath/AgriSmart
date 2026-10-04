@@ -110,3 +110,13 @@ def test_normalize_keeps_indic_vowel_signs():
     assert normalize("மழை!!") == "மழை"
     assert normalize("बारिश?") == "बारिश"
 
+
+
+def test_typed_language_follows_the_script():
+    from app.core.language import Language, language_of_text
+
+    assert language_of_text("टमाटर का भाव क्या है?", Language.ENGLISH) is Language.HINDI
+    assert language_of_text("टोमॅटोचा भाव काय आहे?", Language.MARATHI) is Language.MARATHI
+    assert language_of_text("தக்காளி விலை என்ன", Language.HINDI) is Language.TAMIL
+    assert language_of_text("tamatar ka bhav kya hai", Language.HINDI) is Language.HINDI
+    assert language_of_text("123 ?", Language.TELUGU) is Language.TELUGU

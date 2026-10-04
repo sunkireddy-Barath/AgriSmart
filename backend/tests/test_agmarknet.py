@@ -72,3 +72,10 @@ async def test_no_report_in_lookback_window_means_no_prices(monkeypatch):
 
     monkeypatch.setattr(provider, "_get", fake_get)
     assert await provider.fetch(commodity="Tomato", state="Tamil Nadu") == []
+
+
+def test_market_names_are_tidied():
+    from app.market.agmarknet import _clean
+
+    assert _clean("Kovilpatti(Uzhavar Sandhai )") == "Kovilpatti (Uzhavar Sandhai)"
+    assert _clean("  Salem   APMC ") == "Salem APMC"

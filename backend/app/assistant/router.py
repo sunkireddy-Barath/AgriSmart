@@ -10,6 +10,7 @@ from app.assistant.schemas import AssistantQuery, AssistantReply
 from app.auth.dependencies import CurrentFarmer, DbSession
 from app.core.config import get_settings
 from app.core.errors import NotFound
+from app.core.language import language_of_text
 from app.core.rate_limit import rate_limit
 from app.farmer.context import load_farmer_context
 from app.farmer.models import Channel
@@ -32,7 +33,8 @@ class ChatMessageOut(BaseModel):
     ],
 )
 async def query(body: AssistantQuery, farmer: CurrentFarmer, session: DbSession) -> AssistantReply:
-    ctx = await load_farmer_context(session, farmer, channel=Channel.APP, language=body.language)
+    language = body.language or language_of_text(body.text, farmer.preferred_language)
+    ctx = await load_farmer_context(session, farmer, channel=Channel.APP, language=language)
     reply = await agribrain.handle(session, ctx, body.text, body.session_id)
     if body.speak and (audio := await speak(reply.text, ctx.language, voice_style(farmer))):
         reply.audio_base64, reply.audio_mime = audio

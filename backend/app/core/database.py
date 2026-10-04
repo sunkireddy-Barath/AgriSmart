@@ -81,7 +81,21 @@ def _build_engine() -> AsyncEngine:
             "max_overflow": settings.db_max_overflow,
             "pool_timeout": settings.db_pool_timeout_seconds,
         }
-    return create_async_engine(settings.database_url, **options)
+    return create_async_engine(
+        settings.database_url, connect_args=connect_args(settings.database_url), **options
+    )
+
+
+def connect_args(url: str) -> dict[str, Any]:
+    """PgBouncer in transaction mode (Supabase's pooler on port 6543) gives each transaction
+    a different server connection, so asyncpg's prepared statements must be disabled.
+    The session pooler (port 5432) and direct connections need nothing special."""
+    if url.startswith("postgresql+asyncpg") and ":6543/" in url:
+        return {
+            "statement_cache_size": 0,
+            "prepared_statement_name_func": lambda: f"__asyncpg_{uuid.uuid4()}__",
+        }
+    return {}
 
 
 engine: AsyncEngine = _build_engine()

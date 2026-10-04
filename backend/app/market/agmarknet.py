@@ -39,6 +39,13 @@ def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
+def _clean(text: str) -> str:
+    """"Kovilpatti(Uzhavar Sandhai )" -> "Kovilpatti (Uzhavar Sandhai)"."""
+    text = re.sub(r"\s*\(\s*", " (", text)
+    text = re.sub(r"\s*\)", ")", text)
+    return " ".join(text.split())
+
+
 def _core(text: str) -> str:
     return _norm(text.split("(")[0])
 
@@ -169,7 +176,7 @@ class AgmarknetProvider:
             return PriceObservation(
                 state=state,
                 district="",
-                market=market.strip(),
+                market=_clean(market),
                 commodity=commodity.strip(),
                 variety=str(entry.get("variety") or "").strip(),
                 grade="",

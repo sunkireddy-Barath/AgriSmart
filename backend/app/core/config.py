@@ -94,7 +94,8 @@ class Settings(BaseSettings):
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.1:8b"
     gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-2.0-flash"
+    # An alias, so a retired model version never breaks the assistant.
+    gemini_model: str = "gemini-flash-latest"
 
     # --- Telephony -----------------------------------------------------------------------
     public_base_url: str = "http://localhost:8000"

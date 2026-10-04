@@ -49,3 +49,38 @@ def localized(value: dict[str, str] | None, language: Language) -> str:
         return ""
     # Never fall back to a third language: a Tamil farmer should get English, not Hindi.
     return value.get(language.value) or value.get(DEFAULT_LANGUAGE.value) or ""
+
+
+# Unicode blocks of the scripts our languages are written in. Devanagari is shared by Hindi
+# and Marathi; Gurmukhi is Punjabi; the others map one to one.
+_SCRIPTS = (
+    (0x0900, 0x097F, (Language.HINDI, Language.MARATHI)),
+    (0x0980, 0x09FF, (Language.BENGALI,)),
+    (0x0A00, 0x0A7F, (Language.PUNJABI,)),
+    (0x0A80, 0x0AFF, (Language.GUJARATI,)),
+    (0x0B00, 0x0B7F, (Language.ODIA,)),
+    (0x0B80, 0x0BFF, (Language.TAMIL,)),
+    (0x0C00, 0x0C7F, (Language.TELUGU,)),
+    (0x0C80, 0x0CFF, (Language.KANNADA,)),
+    (0x0D00, 0x0D7F, (Language.MALAYALAM,)),
+)
+
+
+def language_of_text(text: str, preferred: Language) -> Language:
+    """The language a typed message is written in, judged by its script.
+
+    A farmer whose profile says English may still type in Hindi; answering "I did not
+    understand" would be wrong. Latin-script text keeps the preferred language, because
+    romanised Hindi or Tamil is common and cannot be told apart from English by script.
+    """
+    counts: dict[tuple[Language, ...], int] = {}
+    for ch in text:
+        point = ord(ch)
+        for low, high, languages in _SCRIPTS:
+            if low <= point <= high:
+                counts[languages] = counts.get(languages, 0) + 1
+                break
+    if not counts:
+        return preferred
+    languages = max(counts, key=counts.__getitem__)
+    return preferred if preferred in languages else languages[0]
