@@ -8,12 +8,14 @@ AgriBrain owns no agricultural facts. It decides *who* answers and assembles the
 
 import logging
 import uuid
+from dataclasses import replace
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assistant import tools
 from app.assistant.app_guide import APP_GUIDE
+from app.assistant.facts import farmer_facts
 from app.assistant.intents import Intent
 from app.assistant.llm import get_llm, parse_json_object
 from app.assistant.models import ChatMessage, ChatSession
@@ -35,24 +37,40 @@ _TOOL_INTENTS = [
 ]
 
 
-def _system_prompt(ctx: FarmerContext) -> str:
-    place = f"{ctx.location.district}, {ctx.location.state}" if ctx.location else "India"
-    crops = ", ".join(sorted({c.crop.slug for c in ctx.active_cycles})) or "unknown"
+_DIAGNOSIS = {Intent.DISEASE_DIAGNOSIS, Intent.PEST_DIAGNOSIS}  # both lead to one photo check
+_MAX_TOPICS = 2
+
+
+def _topics(nlu: NluResult) -> list[Intent]:
+    """The distinct things a message asks about, best first: "explain AgriSmart and today's
+    weather" is help and weather. Disease and pest count once; greetings not at all."""
+    topics: list[Intent] = []
+    for intent in (nlu.intent, *nlu.also):
+        if intent in (Intent.GENERAL, Intent.GREETING) or intent in topics:
+            continue
+        if intent in _DIAGNOSIS and any(t in _DIAGNOSIS for t in topics):
+            continue
+        topics.append(intent)
+    return topics[:_MAX_TOPICS]
+
+
+def _system_prompt(ctx: FarmerContext, facts: str) -> str:
     return (
         "You are AgriSmart, a patient agricultural assistant for small farmers in India. "
         f"Reply ONLY in {ctx.language.native_name} ({ctx.language.value}), written fully in its "
         "own script, in 2-4 short, simple sentences suitable for reading aloud (they are "
         "spoken). If there is more to say, offer to explain further. No markdown, no lists, "
-        "no English words "
-        "unless the farmer is speaking English. "
-        f"The farmer is in {place} and grows: {crops}. "
-        "Answer general farming questions helpfully. Questions about AgriSmart itself or how to "
-        "use it must be answered only from the guide below; never invent screens or buttons. "
+        "no English words unless the farmer is speaking English. "
+        "Answer any question a farmer may have: about AgriSmart and how to use it (only from "
+        "the guide below; never invent screens or buttons), about their own farm (only from "
+        "their records below; if something is not in the records, say where in the app to add "
+        "or find it), and general farming questions. "
         "Never state market prices, weather forecasts, scheme eligibility, yields, pesticide "
         "doses or disease diagnoses from memory: say the farmer can ask AgriSmart for those "
         "directly (for example by asking about today's weather or the onion price). For "
         "anything risky (chemicals, health, money) advise confirming with the local "
         "agriculture officer or Kisan Call Centre 1800-180-1551. If unsure, say so.\n\n"
+        f"The farmer's AgriSmart records (accurate):\n{facts}\n\n"
         f"AgriSmart guide:\n{APP_GUIDE}"
     )
 
@@ -102,9 +120,14 @@ class AgriBrain:
     ) -> tuple[Intent, tools.ToolResult]:
         catalog = await crop_catalog(session)
         nlu = understand(text, ctx.language, catalog)
+        topics = _topics(nlu)
+        if len(topics) > 1:
+            # Report the live topic (the app shows its card) rather than "help".
+            main = next((t for t in topics if t is not Intent.HELP), topics[0])
+            return main, await self._combined(session, ctx, chat, text, nlu, topics)
         if nlu.intent in (Intent.GENERAL, Intent.HELP) and get_llm() is not None:
             # One model call either routes the request to a live tool or answers it (general
-            # farming questions, and "how do I use AgriSmart" from the app guide).
+            # farming questions, the farmer's own records, and how to use AgriSmart).
             routed = await self._llm_route_or_answer(session, ctx, chat, text, nlu)
             if isinstance(routed, tools.ToolResult):
                 return nlu.intent, routed
@@ -113,19 +136,89 @@ class AgriBrain:
             return nlu.intent, tools.ToolResult(
                 render("not_understood", ctx.language), handled_by="fallback"
             )
+        return nlu.intent, await self._run_tool(session, ctx, nlu)
 
+    async def _run_tool(
+        self, session: AsyncSession, ctx: FarmerContext, nlu: NluResult
+    ) -> tools.ToolResult:
         try:
-            return nlu.intent, await tools.TOOLS[nlu.intent](session, ctx, nlu)
+            return await tools.TOOLS[nlu.intent](session, ctx, nlu)
         except ServiceUnavailable as exc:
             logger.warning("tool_unavailable", extra={"intent": nlu.intent.value, "code": exc.code})
-            return nlu.intent, tools.ToolResult(
-                tools.unavailable_text(ctx, exc), handled_by="fallback"
-            )
+            return tools.ToolResult(tools.unavailable_text(ctx, exc), handled_by="fallback")
         except AppError as exc:
             logger.info("tool_declined", extra={"intent": nlu.intent.value, "code": exc.code})
-            return nlu.intent, tools.ToolResult(
-                render("error.generic", ctx.language), handled_by="fallback"
+            return tools.ToolResult(render("error.generic", ctx.language), handled_by="fallback")
+
+    async def _combined(
+        self,
+        session: AsyncSession,
+        ctx: FarmerContext,
+        chat: ChatSession,
+        text: str,
+        nlu: NluResult,
+        topics: list[Intent],
+    ) -> tools.ToolResult:
+        """A message with several questions: every live part comes from its tool, then the
+        model joins them into one answer (adding the app explanation if asked). Without a
+        model, the tools' answers are given one after the other."""
+        results = [
+            await self._run_tool(session, ctx, replace(nlu, intent=topic))
+            for topic in topics
+            if topic is not Intent.HELP
+        ]
+        first = results[0] if results else None
+        llm = get_llm()
+        if llm is not None:
+            found = "\n".join(f"- {r.text}" for r in results)
+            instruction = (
+                "\n\nFor parts of the farmer's latest message AgriSmart has just looked up "
+                f"these live answers (accurate):\n{found}\nReply to the whole message in one "
+                "answer of up to 6 short sentences: give these results with every number, date "
+                "and name unchanged, in the reply language, and answer the remaining parts "
+                "yourself (for example what AgriSmart is or how to use it, from the guide)."
             )
+            try:
+                answer = await llm.complete(
+                    await self._prompt(session, ctx) + instruction,
+                    await self._messages(session, chat, text),
+                )
+            except ServiceUnavailable:
+                pass
+            else:
+                return tools.ToolResult(
+                    answer,
+                    data=first.data if first else None,
+                    action=first.action if first else None,
+                    handled_by="llm",
+                )
+        parts = [r.text for r in results]
+        if Intent.HELP in topics:
+            parts.insert(0, (await tools.help_(session, ctx, nlu)).text)
+        return tools.ToolResult(
+            " ".join(parts),
+            data=first.data if first else None,
+            action=first.action if first else None,
+        )
+
+    async def _prompt(self, session: AsyncSession, ctx: FarmerContext) -> str:
+        return _system_prompt(ctx, await farmer_facts(session, ctx))
+
+    async def _messages(
+        self, session: AsyncSession, chat: ChatSession, text: str
+    ) -> list[dict[str, str]]:
+        history = list(
+            await session.scalars(
+                select(ChatMessage)
+                .where(ChatMessage.session_id == chat.id)
+                .order_by(ChatMessage.created_at.desc())
+                .limit(_HISTORY_TURNS)
+            )
+        )[::-1]
+        return [
+            {"role": "assistant" if m.role == "assistant" else "user", "content": m.text}
+            for m in history
+        ] + [{"role": "user", "content": text}]
 
     async def _llm_route_or_answer(
         self,
@@ -142,27 +235,19 @@ class AgriBrain:
         """
         llm = get_llm()
         assert llm is not None
-        history = list(
-            await session.scalars(
-                select(ChatMessage)
-                .where(ChatMessage.session_id == chat.id)
-                .order_by(ChatMessage.created_at.desc())
-                .limit(_HISTORY_TURNS)
-            )
-        )[::-1]
-        messages = [
-            {"role": "assistant" if m.role == "assistant" else "user", "content": m.text}
-            for m in history
-        ] + [{"role": "user", "content": text}]
+        messages = await self._messages(session, chat, text)
         routing = (
             "\n\nReply with JSON only. If the farmer's latest message asks for live AgriSmart "
             f"data or an AgriSmart tool, one of: {', '.join(_TOOL_INTENTS)}, reply "
             '{"intent": "<that name>", "tomorrow": true|false}. Otherwise reply '
             '{"intent": "general", "answer": "<your reply>"}; this includes questions about '
-            "AgriSmart itself or how to use it, and general farming questions."
+            "AgriSmart itself or how to use it, about the farmer's own records, and general "
+            "farming questions."
         )
         try:
-            reply = await llm.complete(_system_prompt(ctx) + routing, messages, json_mode=True)
+            reply = await llm.complete(
+                await self._prompt(session, ctx) + routing, messages, json_mode=True
+            )
         except ServiceUnavailable:
             return nlu
         parsed = parse_json_object(reply)

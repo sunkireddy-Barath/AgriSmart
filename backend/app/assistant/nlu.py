@@ -27,6 +27,8 @@ class NluResult:
     crop: str | None = None
     day_offset: int = 0  # 0 = today, 1 = tomorrow
     matched: list[str] = field(default_factory=list)
+    # Other topics in the same message ("explain AgriSmart and today's weather"), best first.
+    also: list[Intent] = field(default_factory=list)
 
 
 _CANONICAL = str.maketrans({"ँ": "ं", "‍": None, "‌": None})
@@ -108,8 +110,8 @@ def understand(text: str, language: Language, catalog: dict[str, CropInfo]) -> N
 
     if not scored:
         return NluResult(Intent.GENERAL, 0.0, crop=crop, day_offset=day_offset)
-    score, _, intent, hits = scored[0]
     # A bare greeting followed by a real question is a question.
-    if intent is Intent.GREETING and len(scored) > 1:
-        score, _, intent, hits = scored[1]
-    return NluResult(intent, score, crop=crop, day_offset=day_offset, matched=hits)
+    topics = [entry for entry in scored if entry[2] is not Intent.GREETING] or scored
+    score, _, intent, hits = topics[0]
+    also = [entry[2] for entry in topics[1:]]
+    return NluResult(intent, score, crop=crop, day_offset=day_offset, matched=hits, also=also)

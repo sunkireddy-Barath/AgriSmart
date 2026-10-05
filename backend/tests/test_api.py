@@ -261,6 +261,31 @@ class ScriptedLLM:
         return self.reply
 
 
+async def test_two_questions_in_one_message_get_one_combined_answer(client, onboarded_farmer, monkeypatch):
+    llm = ScriptedLLM("AgriSmart is a free farming assistant. In Thanjavur it is 28°C now.")
+    monkeypatch.setattr("app.assistant.brain.get_llm", lambda: llm)
+    reply = await ask(client, onboarded_farmer, "explain me the AgriSmart and explain me the today's weather")
+    assert reply["intent"] == "weather" and reply["handled_by"] == "llm"
+    assert reply["data"]["card"] == "weather"  # the weather card still shows
+    system = llm.asked[0]["system"]
+    assert "28°C" in system and "live answers" in system  # the model got the real weather
+
+
+async def test_two_questions_without_a_model_are_answered_one_after_the_other(client, onboarded_farmer):
+    reply = await ask(client, onboarded_farmer, "how do I use this app and how is the weather today")
+    assert reply["intent"] == "weather"
+    assert "28°C" in reply["text"] and "You can ask me" in reply["text"]
+
+
+async def test_questions_about_my_farm_are_answered_from_my_records(client, onboarded_farmer, monkeypatch):
+    llm = ScriptedLLM('{"intent": "general", "answer": "Your soil pH is 6.5."}')
+    monkeypatch.setattr("app.assistant.brain.get_llm", lambda: llm)
+    reply = await ask(client, onboarded_farmer, "what was the ph of my soil")
+    assert reply["handled_by"] == "llm" and "6.5" in reply["text"]
+    records = llm.asked[0]["system"]
+    assert "pH 6.5" in records and "East field: 2.5 acres" in records and "Thanjavur" in records
+
+
 async def test_assistant_explains_the_app_with_one_model_call(client, onboarded_farmer, monkeypatch):
     llm = ScriptedLLM('{"intent": "general", "answer": "அக்ரிஸ்மார்ட் ஒரு இலவச விவசாய உதவியாளர்."}')
     monkeypatch.setattr("app.assistant.brain.get_llm", lambda: llm)

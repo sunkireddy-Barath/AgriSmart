@@ -9,7 +9,7 @@
   "profit": ["profit", "loss", "income", "earn", "revenue", "expense"],
   "calendar": ["when should i", "fertilizer", "fertiliser", "urea", "irrigate", "irrigation", "schedule", "calendar", "next task", "when to"],
   "greeting": ["hello", "hi", "namaste", "good morning", "good evening", "vanakkam"],
-  "help": ["help", "what can you do", "how do i use"],
+  "help": ["help", "what can you do", "how do i use", "agrismart", "agri smart", "agrosmart", "agro smart", "this app", "the app", "your app", "how does it work", "how does this work", "what is this app"],
   "time_tomorrow": ["tomorrow"],
   "time_today": ["today", "now"],
   "notifications": ["alert", "alerts", "notification", "notifications", "any news", "messages", "updates"]

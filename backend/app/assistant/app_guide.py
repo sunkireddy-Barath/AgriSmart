@@ -43,4 +43,30 @@ voice and the speaking speed (slow, normal, fast), and pick which alerts to rece
 
 Getting started: choose a language, sign in with a mobile number and the code sent by SMS,
 enter name and village, then add a farm and a soil test for the best crop advice.
+
+Common questions:
+- Cost: AgriSmart is free for farmers. Calls and SMS use the farmer's normal phone balance.
+- Language: any of the 11 languages; the farmer can speak in a different language than the one
+  set, and AgriSmart answers in the language spoken. Change it any time in Profile.
+- Voice: tap the microphone, speak, and stop talking; AgriSmart notices the silence and
+  answers aloud. Speak close to the phone in a quiet place. If voice does not work, check that
+  the microphone is allowed for the app, or type the question instead.
+- Male or female voice and speed: Profile, Voice; press "Listen" to hear a sample.
+- Where prices come from: the government Agmarknet service, as reported by mandis; prices
+  change daily and differ by mandi and quality, so check with the mandi before selling.
+- Weather: live forecast for the farmer's village location; set the village in Profile.
+- Plant doctor accuracy: it identifies common diseases from a clear photo of one leaf, and says
+  how sure it is. If unsure it asks for a better photo. For serious problems or before buying
+  chemicals, confirm with the local agriculture officer or Kisan Call Centre 1800-180-1551.
+- Crop advice needs the soil test numbers (N, P, K, pH) from the Soil Health Card; without a
+  soil test it can only use the season and weather.
+- Schemes: eligibility shown is a guide from the farmer's details; the final decision is made
+  by the government office. Each scheme has a link to its official website.
+- Alerts: choose which alerts to receive in Profile. Alerts also appear in the bell on Home.
+- Privacy: the farmer's phone number, location and farm details are used only to give advice
+  and alerts, and are not shown to other farmers.
+- Button phones: farmers without a smartphone can call AgriSmart's phone number and ask by
+  voice; they get answers and alerts by voice call or SMS.
+- Internet: the app needs internet for live weather, prices and answers. If a request is slow
+  it says so; try again on a better signal.
 """
