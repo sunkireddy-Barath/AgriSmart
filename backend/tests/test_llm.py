@@ -97,3 +97,20 @@ async def test_farmer_requests_do_not_wait_for_rate_limits(google):
     with pytest.raises(ServiceUnavailable):
         await gemini.generate("llm", ["main", "lite"], {"contents": []}, timeout=5)
     assert len(google.calls) == 2
+
+
+async def test_interactive_gemini_call_gives_up_after_the_deadline(monkeypatch):
+    import asyncio
+
+    import pytest
+
+    from app.core import gemini
+    from app.core.errors import ServiceUnavailable
+
+    async def never_answers(*args, **kwargs):
+        await asyncio.sleep(3600)
+
+    monkeypatch.setattr(gemini, "_generate_once", never_answers)
+    monkeypatch.setattr(gemini, "_INTERACTIVE_DEADLINE_SECONDS", 0.05)
+    with pytest.raises(ServiceUnavailable):
+        await gemini.generate("asr", ["m"], {}, timeout=1)

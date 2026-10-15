@@ -31,6 +31,8 @@ _HEADERS = {
 _LOOKBACK_DAYS = 4
 _REPORT_TTL_SECONDS = 1800
 _MAX_CACHED_REPORTS = 60
+_DEFAULT_COOLDOWN_SECONDS = 300
+_MAX_COOLDOWN_SECONDS = 1800
 
 _Row = tuple[str, str, dict]  # commodity name, market, price entry
 
@@ -68,9 +70,12 @@ class AgmarknetProvider:
     def __init__(self) -> None:
         self._states: dict[str, tuple[int, str]] = {}  # normalised name -> (id, official name)
         self._reports: dict[int, tuple[float, date, list[_Row]]] = {}
+        self._blocked_until = 0.0  # monotonic time before which Agmarknet is not called again
 
     async def _get(self, path: str, params: dict) -> dict | None:
         """None when Agmarknet has no data for the query; ServiceUnavailable when unreachable."""
+        if time.monotonic() < self._blocked_until:
+            raise _unavailable()  # rate-limited: do not make it worse by retrying
         try:
             response = await get_http_client().get(
                 f"{_BASE}{path}", params=params, headers=_HEADERS, timeout=45
@@ -79,12 +84,26 @@ class AgmarknetProvider:
             raise _unavailable() from exc
         if response.status_code in (400, 404):
             return None
+        if response.status_code == 429 or response.status_code >= 500:
+            self._back_off(response)
+            raise _unavailable()
         if response.status_code >= 400:
             raise _unavailable()
         try:
             return response.json()
         except ValueError:
             return None
+
+    def _back_off(self, response) -> None:
+        try:
+            wait = float(response.headers.get("Retry-After", ""))
+        except ValueError:
+            wait = _DEFAULT_COOLDOWN_SECONDS
+        wait = min(max(wait, 30.0), _MAX_COOLDOWN_SECONDS)
+        self._blocked_until = time.monotonic() + wait
+        logger.warning(
+            "agmarknet_backoff", extra={"status": response.status_code, "seconds": int(wait)}
+        )
 
     async def _load_states(self) -> None:
         if self._states:

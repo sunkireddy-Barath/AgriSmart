@@ -5,6 +5,7 @@ database content authored once in English. Each distinct text is machine-transla
 and cached in PostgreSQL; verified human translations can be written to the same cache.
 """
 
+import asyncio
 import hashlib
 import logging
 
@@ -25,12 +26,13 @@ def _hash(text: str) -> str:
 
 
 async def translate_texts(
-    session: AsyncSession, texts: list[str], target: Language
+    session: AsyncSession, texts: list[str], target: Language, *, timeout: float | None = None
 ) -> tuple[list[str], bool]:
     """Translate English `texts` to `target`. Returns (texts, fully_translated).
 
     Falls back to English — and says so — when no translation provider is available,
-    rather than failing the farmer's request.
+    rather than failing the farmer's request. `timeout` (seconds) bounds the provider call for
+    interactive requests; a slow provider then counts as unavailable.
     """
     if target is Language.ENGLISH or not texts:
         return texts, True
@@ -48,8 +50,10 @@ async def translate_texts(
     provider = get_voice_provider()
     if missing and provider.capabilities.translation:
         try:
-            translated = await provider.translate(missing, Language.ENGLISH, target)
-        except ServiceUnavailable:
+            translated = await asyncio.wait_for(
+                provider.translate(missing, Language.ENGLISH, target), timeout
+            )
+        except (ServiceUnavailable, TimeoutError):
             logger.warning(
                 "translation_failed", extra={"target": target.value, "count": len(missing)}
             )

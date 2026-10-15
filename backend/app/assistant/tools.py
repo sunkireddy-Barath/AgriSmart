@@ -56,6 +56,10 @@ def _current_crop(ctx: FarmerContext, nlu: NluResult) -> str | None:
     return ctx.active_cycles[0].crop.slug if ctx.active_cycles else None
 
 
+# A village name is not worth a farmer waiting for; the English spelling is shown instead.
+_NAME_TRANSLATION_SECONDS = 4.0
+
+
 def _mm(value: float) -> float | int:
     """Whole millimetres, but keep one decimal for drizzle so 0.4 mm is not read as 0."""
     return round(value, 1) if 0 < value < 1 else round(value)
@@ -66,7 +70,9 @@ async def _local_name(session: AsyncSession, ctx: FarmerContext, name: str) -> s
     and cached; the original name when no translation is available."""
     if not name:
         return name
-    (translated,), _ = await translate_texts(session, [name], ctx.language)
+    (translated,), _ = await translate_texts(
+        session, [name], ctx.language, timeout=_NAME_TRANSLATION_SECONDS
+    )
     return translated
 
 

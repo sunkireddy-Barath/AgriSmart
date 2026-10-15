@@ -34,7 +34,7 @@ class WeatherAlert(BaseModel):
     code: str
     severity: AlertSeverity
     on: date
-    params: dict[str, float | str] = {}
+    params: dict[str, int | float | str] = {}
 
 
 class WeatherReport(BaseModel):

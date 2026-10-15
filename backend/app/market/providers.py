@@ -1,6 +1,7 @@
 """Mandi price providers behind one interface."""
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
@@ -25,6 +26,13 @@ class PriceObservation:
     min_price: float
     max_price: float
     modal_price: float
+
+
+def _clean_name(text: str) -> str:
+    """"Pune(Pimpri )" -> "Pune (Pimpri)"."""
+    text = re.sub(r"\s*\(\s*", " (", text)
+    text = re.sub(r"\s*\)", ")", text)
+    return " ".join(text.split())
 
 
 class MarketPriceProvider(Protocol):
@@ -79,7 +87,7 @@ class DataGovInProvider:
             return PriceObservation(
                 state=record["state"].strip(),
                 district=record["district"].strip(),
-                market=record["market"].strip(),
+                market=_clean_name(record["market"]),
                 commodity=record["commodity"].strip(),
                 variety=(record.get("variety") or "").strip(),
                 grade=(record.get("grade") or "").strip(),
@@ -110,10 +118,42 @@ class NoMarketProvider:
         raise ServiceUnavailable("Market prices are not configured", code="market_unavailable")
 
 
+class FallbackProvider:
+    """Try the primary provider; when it is unreachable, try the backup."""
+
+    def __init__(self, primary: MarketPriceProvider, backup: MarketPriceProvider) -> None:
+        self._primary = primary
+        self._backup = backup
+        self.name = primary.name
+
+    async def fetch(self, *, commodity: str, state: str | None) -> list[PriceObservation]:
+        try:
+            return await self._primary.fetch(commodity=commodity, state=state)
+        except ServiceUnavailable:
+            logger.warning(
+                "market_provider_fallback",
+                extra={"primary": self._primary.name, "backup": self._backup.name},
+            )
+            observations = await self._backup.fetch(commodity=commodity, state=state)
+            self.name = self._backup.name
+            return observations
+
+
 _agmarknet: MarketPriceProvider | None = None
 
 
 def get_market_provider() -> MarketPriceProvider:
+    settings = get_settings()
+    primary = _primary_provider()
+    if settings.market_provider == "agmarknet" and settings.data_gov_in_api_key:
+        backup = DataGovInProvider(
+            settings.data_gov_in_api_key.get_secret_value(), settings.data_gov_in_base_url
+        )
+        return FallbackProvider(primary, backup)
+    return primary
+
+
+def _primary_provider() -> MarketPriceProvider:
     settings = get_settings()
     if settings.market_provider == "data_gov_in" and settings.data_gov_in_api_key:
         return DataGovInProvider(

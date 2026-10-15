@@ -29,6 +29,9 @@ _resting: dict[str, float] = {}
 # fail; a farmer waiting for an answer never waits for a rate limit to reset.
 patient_mode: ContextVar[bool] = ContextVar("gemini_patient_mode", default=False)
 _PATIENT_ROUNDS = 6
+# A farmer's request gives up on Gemini after this long, across every model and retry, so a
+# slow or overloaded Google never leaves the app waiting for minutes.
+_INTERACTIVE_DEADLINE_SECONDS = 25.0
 _MAX_WAIT_SECONDS = 65.0
 
 
@@ -71,10 +74,17 @@ async def generate(
     """The first successful `generateContent` response among `models`. With `accept`, a
     response it rejects (say, no audio because that model cannot speak the language) counts
     as that model failing, and the next model is tried."""
-    rounds = _PATIENT_ROUNDS if patient_mode.get() else 1
+    patient = patient_mode.get()
+    rounds = _PATIENT_ROUNDS if patient else 1
     for round_ in range(rounds):
         try:
-            return await _generate_once(task, models, payload, timeout=timeout, accept=accept)
+            attempt = _generate_once(task, models, payload, timeout=timeout, accept=accept)
+            if patient:
+                return await attempt
+            return await asyncio.wait_for(attempt, _INTERACTIVE_DEADLINE_SECONDS)
+        except TimeoutError as exc:
+            metrics.inc("provider_failures", f"gemini_{task}_deadline")
+            raise ServiceUnavailable("Gemini is too slow", code="llm_unavailable") from exc
         except ServiceUnavailable:
             if round_ == rounds - 1:
                 raise

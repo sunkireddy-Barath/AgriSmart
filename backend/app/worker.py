@@ -17,6 +17,7 @@ from app.core.database import SessionFactory, engine
 from app.core.http import close_http_client
 from app.core.observability import configure_logging
 from app.language.warmup import warm_translations
+from app.market.service import refresh_grown_prices
 from app.notification.service import (
     dispatch_pending,
     queue_calendar_reminders,
@@ -46,6 +47,12 @@ async def _run_scheduled() -> None:
     )
 
 
+async def _refresh_prices() -> None:
+    async with SessionFactory() as session:
+        refreshed = await refresh_grown_prices(session)
+    logger.info("prices_refreshed", extra={"pairs": refreshed})
+
+
 async def _sync_schemes() -> None:
     async with SessionFactory() as session:
         report = await sync_live_schemes(session)
@@ -67,9 +74,13 @@ async def main() -> None:
 
     last_schedule = 0.0
     last_scheme_sync = 0.0
+    last_price_refresh = 0.0
     logger.info("worker_started")
     while not stop.is_set():
         try:
+            if time.monotonic() - last_price_refresh > settings.market_cache_ttl_minutes * 60:
+                last_price_refresh = time.monotonic()
+                await _refresh_prices()
             if time.monotonic() - last_schedule > SCHEDULE_EVERY_SECONDS:
                 await _run_scheduled()
                 last_schedule = time.monotonic()

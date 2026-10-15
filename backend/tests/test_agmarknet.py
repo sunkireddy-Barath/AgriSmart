@@ -79,3 +79,49 @@ def test_market_names_are_tidied():
 
     assert _clean("Kovilpatti(Uzhavar Sandhai )") == "Kovilpatti (Uzhavar Sandhai)"
     assert _clean("  Salem   APMC ") == "Salem APMC"
+
+
+async def test_rate_limit_backs_off_and_stops_calling_upstream(monkeypatch):
+    import httpx
+
+    from app.core.errors import ServiceUnavailable
+    from app.market import agmarknet
+
+    calls = []
+
+    class Client:
+        async def get(self, url, **kwargs):
+            calls.append(url)
+            return httpx.Response(429, headers={"Retry-After": "60"}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(agmarknet, "get_http_client", lambda: Client())
+    provider = agmarknet.AgmarknetProvider()
+    for _ in range(3):
+        try:
+            await provider._get("/location/state", {"page": 1})
+        except ServiceUnavailable:
+            pass
+        else:
+            raise AssertionError("expected ServiceUnavailable")
+    assert len(calls) == 1  # the 2nd and 3rd attempts never reached Agmarknet
+
+
+async def test_fallback_provider_uses_backup_when_primary_is_down():
+    from app.core.errors import ServiceUnavailable
+    from app.market.providers import FallbackProvider
+
+    class Down:
+        name = "agmarknet"
+
+        async def fetch(self, **kwargs):
+            raise ServiceUnavailable("down", code="market_unavailable")
+
+    class Up:
+        name = "data_gov_in"
+
+        async def fetch(self, **kwargs):
+            return ["row"]
+
+    provider = FallbackProvider(Down(), Up())
+    assert await provider.fetch(commodity="Wheat", state=None) == ["row"]
+    assert provider.name == "data_gov_in"

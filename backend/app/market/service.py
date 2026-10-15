@@ -124,6 +124,35 @@ async def current_prices(
     )
 
 
+async def refresh_grown_prices(session: AsyncSession) -> int:
+    """Fetch prices ahead of time for every crop and state farmers are growing, so their
+    questions are answered from the database and never wait on (or hammer) the upstream.
+    Returns how many crop/state pairs were refreshed."""
+    from app.crop.models import Crop
+    from app.farm.models import CropCycle, CycleStatus, Farm
+    from app.farmer.models import Farmer, Location
+
+    pairs = (
+        await session.execute(
+            select(Crop.market_commodity, Location.state)
+            .join(CropCycle, CropCycle.crop_id == Crop.id)
+            .join(Farm, Farm.id == CropCycle.farm_id)
+            .join(Farmer, Farmer.id == Farm.farmer_id)
+            .join(Location, Location.id == Farmer.location_id)
+            .where(CropCycle.status == CycleStatus.ACTIVE, Crop.market_commodity.is_not(None))
+            .distinct()
+        )
+    ).all()
+    refreshed = 0
+    for commodity, state in pairs:
+        try:
+            await current_prices(session, commodity, state)
+            refreshed += 1
+        except ServiceUnavailable:
+            break  # the upstream is down or rate-limiting; try again next round
+    return refreshed
+
+
 async def price_history(
     session: AsyncSession, commodity: str, state: str | None, days: int
 ) -> PriceHistory:
