@@ -537,3 +537,20 @@ async def test_admin_imports_prices_and_farmers_see_them_without_api_key(client,
     bad = await client.post(f"{API}/admin/markets/import", headers=admin,
                             files={"file": ("x.csv", b"just,some,columns\n1,2,3\n", "text/csv")})
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "invalid_price_file"
+
+
+async def test_subject_gate_marks_photos_that_are_not_a_leaf_as_uncertain(client, farmer, admin, disease_model):
+    build_image_model("subject", ["other", "subject"], "subject_v1")  # red → subject, green → other
+    response = await client.post(f"{API}/admin/models", headers=admin,
+                                 json={"name": "subject", "version": "subject_v1", "activate": True})
+    assert response.status_code == 201, response.text
+    from app.ml.registry import ModelName, registry
+    registry.invalidate(ModelName.SUBJECT)
+
+    leaf = await client.post(f"{API}/disease/predict", headers=farmer,
+                             files={"image": ("leaf.jpg", solid_jpeg((200, 30, 30)), "image/jpeg")})
+    assert leaf.status_code == 200 and leaf.json()["accepted"]
+    other = await client.post(f"{API}/disease/predict", headers=farmer,
+                              files={"image": ("wall.jpg", solid_jpeg((30, 200, 30)), "image/jpeg")})
+    assert other.status_code == 200, other.text
+    assert not other.json()["accepted"]

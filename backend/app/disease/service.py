@@ -115,6 +115,16 @@ def _summary(
     return text
 
 
+async def _not_a_subject(image: bytes) -> bool:
+    try:
+        _, gate = await registry.image_classifier(ModelName.SUBJECT)
+    except ServiceUnavailable:
+        return False  # the gate is optional; older deployments run without it
+    predictions = await run_cpu_bound(gate.predict, image, top_k=2)
+    subject = next((p.probability for p in predictions if p.label == "subject"), 1.0)
+    return subject < gate.metadata.get("min_confidence", 0.5)
+
+
 async def diagnose(
     session: AsyncSession,
     *,
@@ -141,9 +151,12 @@ async def diagnose(
     metrics.observe_ms("model_inference", kind.value, timer.ms)
 
     best = predictions[0]
-    # A disease photo that the pest model recognises more confidently (or the reverse) is the
-    # wrong kind of subject: measured on test sets this cuts cross-model false accepts from
-    # 33% to 2% for ~8% of real leaves asked to be retaken.
+    # Two guards against photos the classifier was never meant to see. The subject gate (when
+    # a version is registered) rejects photos that are not a leaf or pest at all; and a
+    # disease photo that the pest model recognises more confidently (or the reverse) is the
+    # wrong kind of subject: on the test sets this cuts cross-model false accepts from 33% to 2%
+    # for ~8% of real leaves asked to be retaken.
+    not_a_subject = await _not_a_subject(image)
     other = ModelName.PEST if kind is DiagnosisKind.DISEASE else ModelName.DISEASE
     try:
         _, other_classifier = await registry.image_classifier(other)
@@ -151,6 +164,7 @@ async def diagnose(
         looks_like_other = other_best.probability > best.probability
     except ServiceUnavailable:
         looks_like_other = False
+    looks_like_other = looks_like_other or not_a_subject
     record = DiagnosisPrediction(
         request_id=request_id,
         farmer_id=farmer_id,

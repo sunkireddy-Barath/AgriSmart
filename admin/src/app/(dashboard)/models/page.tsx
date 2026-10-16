@@ -70,7 +70,7 @@ export default async function ModelsPage() {
           {unregistered.length ? ` On disk, not yet registered: ${unregistered.map((m) => m.version).join(", ")}.` : ""}
         </p>
         <ActionForm action={registerModel} submitLabel="Register" className="flex flex-wrap items-end gap-3">
-          <Select label="Model" name="name" options={["crop", "yield", "disease", "pest"].map((v) => ({ value: v, label: v }))} />
+          <Select label="Model" name="name" options={["crop", "yield", "disease", "pest", "subject"].map((v) => ({ value: v, label: v }))} />
           <Input label="Version" name="version" placeholder="crop_v2" required pattern="[a-z]+_v[0-9]+" />
           <label className="flex h-9 items-center gap-2 text-sm">
             <input type="checkbox" name="activate" defaultChecked /> Activate now

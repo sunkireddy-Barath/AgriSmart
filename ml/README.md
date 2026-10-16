@@ -66,6 +66,20 @@ Or run every notebook unattended, in order, with all cells executed and outputs 
 
 The notebooks detect a GPU and switch profile on their own.
 
+### Subject gate (optional)
+
+`python train_gate.py` trains a small "is this a leaf or pest at all?" model (frozen ImageNet
+MobileNetV3 features + a linear head, exported as `artifacts/subject/subject_vN`). It needs the
+disease and pest datasets plus [Imagenette](https://s3.amazonaws.com/fast-ai-imageclas/imagenette2-320.tgz)
+unpacked in `data/raw/negatives/` as non-plant photos. Register it like any model
+(`register-model subject subject_v1 --activate`). Without it the API still works; with it,
+photos of people, objects, walls or noise are answered "retake the photo" instead of being
+forced into a disease class. `python eval_robustness.py disease|pest` measures the effect.
+
+Measured on photos the gate never saw: 99.8 % of non-plant photos and 100 % of noise, flat and
+gradient images rejected; 92–100 % of leaf and pest photos kept (field-style clutter included).
+Limit: the negatives are 10 object classes, so unusual non-plant scenes may still get through.
+
 ### Hyperparameter tuning (crop and yield)
 
 Each tabular notebook runs a random search before the final fit:

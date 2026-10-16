@@ -42,6 +42,7 @@ class ModelName(StrEnum):
     YIELD = "yield"
     DISEASE = "disease"
     PEST = "pest"
+    SUBJECT = "subject"  # optional gate: is the photo a leaf or pest at all?
 
 
 @dataclass(slots=True)
