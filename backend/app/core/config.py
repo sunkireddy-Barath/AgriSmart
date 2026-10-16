@@ -124,6 +124,9 @@ class Settings(BaseSettings):
     # the API response and shown in the app, so ANYONE can sign in as ANY phone number.
     # Never enable it with real farmers' data.
     demo_login: bool = False
+    # Folder holding the exported farmer web app (`expo export --platform web`). When it exists
+    # the API serves it at "/", so one free host carries both the API and the web app.
+    web_dir: str = ""
     twilio_messaging_service_sid: str | None = None  # optional; else TWILIO_PHONE_NUMBER sends
     expo_push_url: str = "https://exp.host/--/api/v2/push/send"
     notification_batch_size: int = 100

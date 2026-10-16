@@ -142,3 +142,32 @@ def test_production_refuses_console_sms_unless_demo_login_is_explicit(monkeypatc
     get_settings.cache_clear()
     assert get_settings().demo_login is True
     get_settings.cache_clear()
+
+
+async def test_web_app_is_served_from_the_api_with_spa_fallback(tmp_path):
+    import importlib
+
+    import httpx
+
+    (tmp_path / "index.html").write_text("<html>app</html>")
+    (tmp_path / "x.js").write_text("console.log(1)")
+    import os
+
+    os.environ["WEB_DIR"] = str(tmp_path)
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    import app.main as main
+
+    main = importlib.reload(main)
+    try:
+        transport = httpx.ASGITransport(app=main.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+            assert "app" in (await client.get("/")).text
+            assert (await client.get("/x.js")).text.startswith("console")
+            assert "app" in (await client.get("/support")).text  # deep link -> index.html
+            assert (await client.get("/health")).json() == {"status": "ok"}  # API wins
+    finally:
+        del os.environ["WEB_DIR"]
+        get_settings.cache_clear()
+        importlib.reload(main)

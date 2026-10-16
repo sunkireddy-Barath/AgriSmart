@@ -4,7 +4,7 @@
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    MODEL_DIR=/models ENVIRONMENT=production WEB_CONCURRENCY=1 ML_MAX_CONCURRENCY=2
+    MODEL_DIR=/models WEB_DIR=/web ENVIRONMENT=production WEB_CONCURRENCY=1 ML_MAX_CONCURRENCY=2
 
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
@@ -19,6 +19,7 @@ COPY backend/alembic.ini ./
 COPY backend/migrations ./migrations
 COPY backend/seeds ./seeds
 COPY models /models
+COPY web /web
 COPY start.sh ./start.sh
 RUN chown -R agrismart /app /models && chmod +x start.sh
 USER agrismart

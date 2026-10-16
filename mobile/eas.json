@@ -9,12 +9,12 @@
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://api.example.in" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://barath80-project.hf.space" }
     },
     "production": {
       "autoIncrement": true,
       "android": { "buildType": "app-bundle" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://api.example.in" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://barath80-project.hf.space" }
     }
   },
   "submit": { "production": { "android": { "track": "internal" } } }

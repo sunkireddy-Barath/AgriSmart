@@ -28,24 +28,19 @@ foreach ($name in "crop", "yield", "disease", "pest", "subject") {
     Get-ChildItem $latest.FullName -File | Where-Object { $_.Name -notin @("metadata.json", $meta.artifact) -and $_.Extension -in ".json", ".csv" -and $_.Length -lt 5MB } | Copy-Item -Destination $dest
 }
 
+# The farmer web app (expo export), served by the API at "/".
+$web = Join-Path $here "web-dist"
+if (Test-Path $web) { Copy-Item $web (Join-Path $out "web") -Recurse } else { Write-Warning "no web-dist; the Space will serve the API only" }
+
 Copy-Item (Join-Path $here "Dockerfile") $out
 Copy-Item (Join-Path $here "start.sh") $out
 # Shell scripts must keep LF line endings to run in the Linux container.
 (Get-Content (Join-Path $out "start.sh") -Raw) -replace "`r`n", "`n" | Set-Content (Join-Path $out "start.sh") -NoNewline
 
-@"
----
-title: AgriSmart API
-emoji: 🌾
-colorFrom: green
-colorTo: yellow
-sdk: docker
-app_port: 7860
-pinned: false
----
-AgriSmart API and worker. See the project repository for details.
-"@ | Set-Content (Join-Path $out "README.md") -Encoding utf8
+$emoji = [char]::ConvertFromUtf32(0x1F33E)
+$readme = "---`ntitle: AgriSmart`nemoji: $emoji`ncolorFrom: green`ncolorTo: yellow`nsdk: docker`napp_port: 7860`npinned: false`n---`nAgriSmart API, worker and farmer web app. See the project repository for details.`n"
+[System.IO.File]::WriteAllText((Join-Path $out "README.md"), $readme, (New-Object System.Text.UTF8Encoding($false)))
 
 # Large model files go through Git LFS/Xet on Hugging Face.
-"*.sh text eol=lf`nmodels/**/*.onnx filter=lfs diff=lfs merge=lfs -text`nmodels/**/model*.json filter=lfs diff=lfs merge=lfs -text" | Set-Content (Join-Path $out ".gitattributes") -Encoding ascii
+"*.sh text eol=lf`nmodels/**/*.onnx filter=lfs diff=lfs merge=lfs -text`nmodels/**/model*.json filter=lfs diff=lfs merge=lfs -text`nweb/**/*.ttf filter=lfs diff=lfs merge=lfs -text`nweb/**/*.png filter=lfs diff=lfs merge=lfs -text`nweb/**/*.jpg filter=lfs diff=lfs merge=lfs -text`nweb/**/*.ico filter=lfs diff=lfs merge=lfs -text`nweb/**/*.otf filter=lfs diff=lfs merge=lfs -text`nweb/**/*.woff filter=lfs diff=lfs merge=lfs -text`nweb/**/*.woff2 filter=lfs diff=lfs merge=lfs -text" | Set-Content (Join-Path $out ".gitattributes") -Encoding ascii
 "{0:N0} MB ready in {1}" -f ((Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), $out

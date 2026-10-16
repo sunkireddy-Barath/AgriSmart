@@ -6,11 +6,14 @@ activation is read from the database).
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
+from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.admin.router import router as admin_router
@@ -143,3 +146,21 @@ async def ready() -> JSONResponse:
 @app.get("/metrics", include_in_schema=False)
 async def prometheus_metrics() -> PlainTextResponse:
     return PlainTextResponse(metrics.render_prometheus())
+
+
+class SinglePageApp(StaticFiles):
+    """Static files with the single-page-app fallback: unknown paths get index.html, so deep
+    links such as /support work after a refresh."""
+
+    async def get_response(self, path: str, scope: Scope):
+        try:
+            return await super().get_response(path, scope)
+        except HTTPException as exc:
+            if exc.status_code == 404:
+                return await super().get_response("index.html", scope)
+            raise
+
+
+# Mounted last, so every API route above wins over the web app's catch-all.
+if settings.web_dir and Path(settings.web_dir, "index.html").is_file():
+    app.mount("/", SinglePageApp(directory=settings.web_dir, html=True), name="web")
