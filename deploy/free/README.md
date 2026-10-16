@@ -1,5 +1,22 @@
 # Zero-cost deployment
 
+Live setup for this project:
+
+| What | Where |
+|---|---|
+| API + worker + models + **farmer web app** | Hugging Face Space `barath80/Project` -> https://barath80-project.hf.space |
+| Database | Supabase project `mvutuwjehidquifrfycd` (Tokyo) |
+| Admin dashboard | Vercel (import the GitHub repo, root `admin`, env `AGRISMART_API_URL=https://barath80-project.hf.space`) |
+| Android APK | `cd mobile && npx eas login && npx eas build -p android --profile preview` (the API URL is already set in `eas.json`) |
+
+The Space serves the farmer web app at `/` and the API at `/api/v1`, so the web app needs no CORS setup.
+Admin login: the `ADMIN_EMAIL` / `ADMIN_PASSWORD` secrets on the Space.
+
+If the Space shows "Quota exceeded for flavor cpu-basic", the Hugging Face account has no free CPU
+quota yet: verify the e-mail address and check Settings -> Billing, then press **Restart** on the Space.
+
+The sections below explain each step in general.
+
 Every piece runs on a free tier. No credit card is needed for the four below.
 
 | Piece | Host | Free limits to know |
