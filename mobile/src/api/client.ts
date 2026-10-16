@@ -83,7 +83,9 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const error = payload?.error ?? {};
-    throw new ApiError(error.code ?? 'generic', error.message ?? response.statusText, response.status, error.details);
+    // A host that is paused, restarting or crashed answers 5xx with a web page, not our JSON.
+    const fallback = response.status >= 500 && !payload?.error ? 'server_down' : 'generic';
+    throw new ApiError(error.code ?? fallback, error.message ?? response.statusText, response.status, error.details);
   }
   return payload as T;
 }

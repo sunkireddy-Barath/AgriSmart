@@ -4,7 +4,11 @@ import { storage } from '@/storage';
  * Only public configuration lives in the app. Every secret (weather, market, speech, AI
  * keys) stays on the backend — the app talks to AgriSmart's API and nothing else.
  */
-const builtIn = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+// A web build served by the API itself talks to the same address it was loaded from.
+const sameOrigin = typeof window !== 'undefined' && window.location?.origin?.startsWith('http') && !window.location.port.match(/^(8081|19006)$/)
+  ? window.location.origin
+  : undefined;
+const builtIn = (process.env.EXPO_PUBLIC_API_URL ?? sameOrigin ?? 'http://localhost:8000').replace(/\/$/, '');
 const SERVER_KEY = 'agrismart.server';
 
 export const config = {

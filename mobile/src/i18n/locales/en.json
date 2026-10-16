@@ -391,7 +391,8 @@
     "crop_not_found": "This crop is not in our list yet.",
     "tts_unavailable": "Read-aloud with AgriSmart voices is not available yet.",
     "service_busy": "AgriSmart is busy right now. Please try again in a moment.",
-    "sms_unavailable": "We could not send the login code. Check the number and try again."
+    "sms_unavailable": "We could not send the login code. Check the number and try again.",
+    "server_down": "The AgriSmart server is not running right now. Please try again later."
   },
   "voice": {
     "title": "Voice",

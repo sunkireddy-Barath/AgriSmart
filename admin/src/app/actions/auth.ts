@@ -23,6 +23,7 @@ export async function login(_: ActionState, form: FormData): Promise<ActionState
     return { ok: false, message: "The AgriSmart API is unreachable." };
   }
   if (response.status === 429) return { ok: false, message: "Too many attempts. Wait a minute and try again." };
+  if (response.status >= 500) return { ok: false, message: `The AgriSmart API is not available right now (HTTP ${response.status}). Your password was not checked.` };
   if (!response.ok) return { ok: false, message: "Incorrect e-mail or password." };
 
   const tokens = (await response.json()) as TokenPair;
