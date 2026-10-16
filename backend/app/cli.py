@@ -117,10 +117,58 @@ async def activate(name: str, version: str) -> None:
     print(f"{name}/{version} is now active.")
 
 
+async def bootstrap() -> None:
+    """Idempotent first-run setup for hosts with no shell: seed the reference data, register and
+    activate the newest model on disk for every model that has none active, and create the
+    admin from ADMIN_EMAIL / ADMIN_PASSWORD when both are set."""
+    import os
+    import re
+
+    from app.core.config import get_settings
+    from app.ml.models import MLModel
+
+    await seed()
+    root = get_settings().model_dir
+    for name in ModelName:
+        versions = sorted(
+            (int(m.group(1)), d.name)
+            for d in (root / name.value).glob(f"{name.value}_v*")
+            if d.is_dir() and (m := re.fullmatch(rf"{name.value}_v(\d+)", d.name))
+        )
+        if not versions:
+            print(f"No {name.value} model found in {root}; skipping.")
+            continue
+        version = versions[-1][1]
+        async with SessionFactory() as session:
+            if await session.scalar(
+                select(MLModel.id).where(MLModel.name == name.value, MLModel.is_active.is_(True))
+            ):
+                continue
+            if not await session.scalar(
+                select(MLModel.id).where(MLModel.name == name.value, MLModel.version == version)
+            ):
+                await register_model(session, name, version)
+            await activate_model(session, name, version)
+            await session.commit()
+        print(f"Activated {name.value}/{version}.")
+    email, password = os.environ.get("ADMIN_EMAIL"), os.environ.get("ADMIN_PASSWORD")
+    if email and password and len(password) >= 12:
+        async with SessionFactory() as session:
+            if not await session.scalar(select(User).where(User.email == email.lower())):
+                session.add(
+                    User(
+                        role=Role.ADMIN, email=email.lower(), password_hash=hash_password(password)
+                    )
+                )
+                await session.commit()
+                print(f"Admin {email} created.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("seed")
+    commands.add_parser("bootstrap", help="seed, register the newest models, create the admin")
     admin = commands.add_parser("create-admin")
     admin.add_argument("email")
     reg = commands.add_parser("register-model")
@@ -145,6 +193,8 @@ def main() -> None:
             match args.command:
                 case "seed":
                     await seed()
+                case "bootstrap":
+                    await bootstrap()
                 case "create-admin":
                     await create_admin(args.email)
                 case "register-model":

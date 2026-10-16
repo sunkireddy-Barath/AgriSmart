@@ -124,3 +124,21 @@ def test_supabase_transaction_pooler_disables_prepared_statements():
     assert pooled["prepared_statement_name_func"]() != pooled["prepared_statement_name_func"]()
     assert connect_args("postgresql+asyncpg://u:p@aws-0-ap-south-1.pooler.supabase.com:5432/postgres") == {}
     assert connect_args("sqlite+aiosqlite:///:memory:") == {}
+
+
+def test_production_refuses_console_sms_unless_demo_login_is_explicit(monkeypatch):
+    import pytest
+
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("JWT_SECRET", "x" * 40)
+    monkeypatch.setenv("SMS_PROVIDER", "console")
+    monkeypatch.setenv("DEMO_LOGIN", "false")
+    get_settings.cache_clear()
+    with pytest.raises(RuntimeError, match="SMS_PROVIDER=console"):
+        get_settings()
+    monkeypatch.setenv("DEMO_LOGIN", "true")
+    get_settings.cache_clear()
+    assert get_settings().demo_login is True
+    get_settings.cache_clear()

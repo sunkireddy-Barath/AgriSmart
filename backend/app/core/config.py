@@ -120,6 +120,10 @@ class Settings(BaseSettings):
     # "console" only logs messages (development). Production needs "twilio": without a real
     # SMS provider no farmer can receive a login code.
     sms_provider: Literal["console", "twilio"] = "console"
+    # Free demo deployments have no SMS provider. With this on, the login code is returned in
+    # the API response and shown in the app, so ANYONE can sign in as ANY phone number.
+    # Never enable it with real farmers' data.
+    demo_login: bool = False
     twilio_messaging_service_sid: str | None = None  # optional; else TWILIO_PHONE_NUMBER sends
     expo_push_url: str = "https://exp.host/--/api/v2/push/send"
     notification_batch_size: int = 100
@@ -143,7 +147,7 @@ def get_settings() -> Settings:
     settings = Settings()
     if settings.is_production and settings.jwt_secret.get_secret_value().startswith("change-me"):
         raise RuntimeError("JWT_SECRET must be set to a strong random value in production")
-    if settings.is_production:
+    if settings.is_production and not settings.demo_login:
         _check_production_sms(settings)
     return settings
 

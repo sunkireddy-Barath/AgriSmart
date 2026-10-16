@@ -54,3 +54,4 @@ legacy/src/config/firebase.ts
 legacy/src/config/supabase.ts
 legacy/gemini-backend/PEST_DETECTION_SETUP.md
 expo-qr.png
+deploy/free/space/

@@ -24,7 +24,8 @@ UserAgent = Annotated[str | None, Header()]
 @router.post("/otp", dependencies=[Depends(rate_limit("otp", 10))])
 async def request_otp(body: OtpRequest, session: DbSession) -> OtpRequested:
     issued = await service.request_otp(session, body.phone)
-    dev_otp = issued.code if get_settings().environment == "development" else None
+    settings = get_settings()
+    dev_otp = issued.code if settings.environment == "development" or settings.demo_login else None
     return OtpRequested(expires_in=issued.expires_in, dev_otp=dev_otp)
 
 
