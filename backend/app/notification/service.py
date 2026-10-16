@@ -137,6 +137,10 @@ async def dispatch_pending(session: AsyncSession, batch_size: int) -> int:
         title = localized(notification.title, language)
         body = localized(notification.body, language)
         delivery.attempts += 1
+        if delivery.channel != "push" and not farmer.phone:
+            delivery.status = DeliveryStatus.SKIPPED  # e-mail sign-in: no number to call or text
+            delivery.error = "no phone number"
+            continue
         try:
             if delivery.channel == "push" and farmer.push_token:
                 await push.send(

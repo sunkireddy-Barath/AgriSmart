@@ -95,6 +95,7 @@ async def list_farmers(
             Location.district,
             User.last_login_at,
             User.is_active,
+            User.email,
             farm_stats.c.farms,
             farm_stats.c.acres,
         )
@@ -115,7 +116,7 @@ async def list_farmers(
         FarmerRow(
             id=f.id,
             name=f.name,
-            phone=f.phone,
+            phone=f.phone or email or "",
             preferred_language=f.preferred_language.value,
             primary_channel=f.primary_channel.value,
             state=st,
@@ -126,7 +127,7 @@ async def list_farmers(
             last_login_at=login,
             is_active=active,
         )
-        for f, st, dist, login, active, farms, acres in rows
+        for f, st, dist, login, active, email, farms, acres in rows
     ]
     return Page(items=items, total=total, page=page, page_size=page_size)
 

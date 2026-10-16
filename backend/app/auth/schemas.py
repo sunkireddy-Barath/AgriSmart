@@ -1,7 +1,7 @@
 import re
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, model_validator
 
 from app.core.language import Language
 
@@ -23,8 +23,34 @@ def normalize_indian_mobile(raw: str) -> str:
 PhoneNumber = Annotated[str, AfterValidator(normalize_indian_mobile)]
 
 
-class OtpRequest(BaseModel):
-    phone: PhoneNumber
+class _Identity(BaseModel):
+    """A farmer signs in with a phone number (SMS code) or an e-mail address (e-mailed code)."""
+
+    phone: PhoneNumber | None = None
+    email: EmailStr | None = None
+
+    @model_validator(mode="after")
+    def _exactly_one(self):
+        if (self.phone is None) == (self.email is None):
+            raise ValueError("Give either a phone number or an e-mail address")
+        return self
+
+    @property
+    def identifier(self) -> str:
+        return self.phone or str(self.email).lower()
+
+    @property
+    def via(self) -> str:
+        return "sms" if self.phone else "email"
+
+
+class OtpRequest(_Identity):
+    pass
+
+
+class LoginMethods(BaseModel):
+    phone: bool
+    email: bool
 
 
 class OtpRequested(BaseModel):
@@ -32,8 +58,7 @@ class OtpRequested(BaseModel):
     dev_otp: str | None = Field(None, description="Only populated in development")
 
 
-class FarmerLogin(BaseModel):
-    phone: PhoneNumber
+class FarmerLogin(_Identity):
     otp: str = Field(pattern=r"^\d{6}$")
     language: Language = Language.ENGLISH
 

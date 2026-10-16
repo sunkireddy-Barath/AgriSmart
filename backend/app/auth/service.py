@@ -1,7 +1,7 @@
 """Login flows.
 
-Farmers never handle passwords: a one-time code is sent to their phone and the first
-successful login creates their account. Admins use email + password.
+Farmers never handle passwords: a one-time code is sent to their phone (SMS) or e-mail address
+and the first successful login creates their account. Admins use email + password.
 """
 
 import logging
@@ -28,7 +28,7 @@ from app.core.security import (
     verify_password,
 )
 from app.farmer.models import Channel, Farmer
-from app.notification.channels import DeliveryError, get_sms_sender
+from app.notification.channels import DeliveryError, get_email_sender, get_sms_sender
 
 # Verified once against a fixed hash so unknown e-mails take as long as wrong passwords.
 _DUMMY_PASSWORD_HASH = hash_password("timing-equaliser-not-a-real-password")
@@ -43,13 +43,25 @@ class IssuedOtp:
     expires_in: int
 
 
-async def request_otp(session: AsyncSession, phone: str) -> IssuedOtp:
+def login_methods() -> dict[str, bool]:
+    """Which ways a farmer can receive a login code on this deployment."""
     settings = get_settings()
+    demo = settings.demo_login or not settings.is_production
+    return {
+        "phone": settings.sms_provider == "twilio" or demo,
+        "email": settings.email_provider == "smtp" or demo,
+    }
+
+
+async def request_otp(session: AsyncSession, identifier: str, via: str = "sms") -> IssuedOtp:
+    settings = get_settings()
+    if not login_methods()["phone" if via == "sms" else "email"]:
+        raise ServiceUnavailable("This way of signing in is not available", code="sms_unavailable")
     now = utcnow()
     recent = await session.scalar(
         select(func.count())
         .select_from(OtpCode)
-        .where(OtpCode.phone == phone, OtpCode.created_at > now - timedelta(hours=1))
+        .where(OtpCode.phone == identifier, OtpCode.created_at > now - timedelta(hours=1))
     )
     if (recent or 0) >= settings.otp_max_requests_per_hour:
         raise TooManyRequests("Too many codes requested. Try again later.", code="otp_rate_limited")
@@ -57,18 +69,25 @@ async def request_otp(session: AsyncSession, phone: str) -> IssuedOtp:
     code = new_otp()
     session.add(
         OtpCode(
-            phone=phone,
+            phone=identifier,
             code_hash=hash_token(code),
             expires_at=now + timedelta(seconds=settings.otp_ttl_seconds),
         )
     )
     await session.commit()
     try:
-        await get_sms_sender().send(
-            phone, f"AgriSmart code: {code}. Valid for 5 minutes. Do not share."
-        )
+        if via == "email":
+            await get_email_sender().send(
+                identifier,
+                "Your AgriSmart login code",
+                f"Your AgriSmart code is {code}. It is valid for 5 minutes. Do not share it.",
+            )
+        else:
+            await get_sms_sender().send(
+                identifier, f"AgriSmart code: {code}. Valid for 5 minutes. Do not share."
+            )
     except DeliveryError as exc:
-        logger.warning("otp_sms_failed", extra={"reason": str(exc)})
+        logger.warning("otp_delivery_failed", extra={"reason": str(exc), "via": via})
         raise ServiceUnavailable(
             "The login code could not be sent", code="sms_unavailable"
         ) from exc
@@ -94,11 +113,38 @@ async def _consume_otp(session: AsyncSession, phone: str, code: str) -> None:
 
 
 async def login_farmer(
-    session: AsyncSession, phone: str, code: str, language: Language, user_agent: str | None
+    session: AsyncSession,
+    identifier: str,
+    code: str,
+    language: Language,
+    user_agent: str | None,
+    via: str = "sms",
 ) -> TokenPair:
-    await _consume_otp(session, phone, code)
-    user, is_new = await get_or_create_farmer_user(session, phone, language, Channel.APP)
+    await _consume_otp(session, identifier, code)
+    if via == "email":
+        user, is_new = await get_or_create_farmer_user_by_email(session, identifier, language)
+    else:
+        user, is_new = await get_or_create_farmer_user(session, identifier, language, Channel.APP)
     return await _issue_tokens(session, user, user_agent, is_new_user=is_new)
+
+
+async def get_or_create_farmer_user_by_email(
+    session: AsyncSession, email: str, language: Language
+) -> tuple[User, bool]:
+    """A farmer who signs in by e-mail has no phone number until they add one (empty string)."""
+    user = await session.scalar(select(User).where(User.email == email))
+    if user is not None:
+        if not user.is_active or user.role is not Role.FARMER:
+            raise Unauthorized("Account disabled", code="account_disabled")
+        return user, False
+    user = User(role=Role.FARMER, email=email)
+    session.add(user)
+    await session.flush()
+    session.add(
+        Farmer(user_id=user.id, phone="", preferred_language=language, primary_channel=Channel.APP)
+    )
+    await session.flush()
+    return user, True
 
 
 async def get_or_create_farmer_user(

@@ -38,7 +38,8 @@ class AuthSession(IdMixin, TimestampMixin, Base):
 class OtpCode(IdMixin, TimestampMixin, Base):
     __tablename__ = "otp_codes"
 
-    phone: Mapped[str] = mapped_column(String(16), index=True)
+    # A normalised phone number or a lower-case e-mail address.
+    phone: Mapped[str] = mapped_column(String(254), index=True)
     code_hash: Mapped[str] = mapped_column(String(64))
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
     attempts: Mapped[int] = mapped_column(Integer, default=0)

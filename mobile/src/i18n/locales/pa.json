@@ -30,7 +30,18 @@
     "verify": "ਅੱਗੇ ਵਧੋ",
     "resend": "ਕੋਡ ਦੁਬਾਰਾ ਭੇਜੋ",
     "changeNumber": "ਨੰਬਰ ਬਦਲੋ",
-    "devCode": "ਟੈਸਟ ਕੋਡ: {{code}}"
+    "devCode": "ਟੈਸਟ ਕੋਡ: {{code}}",
+    "titleEmail": "ਆਪਣੀ ਈਮੇਲ ਨਾਲ ਸਾਈਨ ਇਨ ਕਰੋ",
+    "noPasswordEmail": "ਪਾਸਵਰਡ ਦੀ ਲੋੜ ਨਹੀਂ। ਅਸੀਂ ਈਮੇਲ ਤੇ ਕੋਡ ਭੇਜਾਂਗੇ।",
+    "email": "ਈਮੇਲ ਪਤਾ",
+    "emailPlaceholder": "name@example.com",
+    "codeSentEmail": "ਅਸੀਂ {{email}} ਤੇ ਕੋਡ ਭੇਜਿਆ ਹੈ।",
+    "useEmail": "ਇਸ ਦੀ ਬਜਾਏ ਈਮੇਲ ਵਰਤੋ",
+    "usePhone": "ਇਸ ਦੀ ਬਜਾਏ ਮੋਬਾਈਲ ਨੰਬਰ ਵਰਤੋ",
+    "changeEmail": "ਈਮੇਲ ਬਦਲੋ",
+    "server": "ਸਰਵਰ",
+    "serverHint": "ਸਿਰਫ਼ ਤਾਂ ਹੀ ਬਦਲੋ ਜੇ ਤੁਹਾਨੂੰ ਹੋਰ ਸਰਵਰ ਪਤਾ ਦਿੱਤਾ ਗਿਆ ਹੋਵੇ।",
+    "saveServer": "ਸੰਭਾਲੋ"
   },
   "onboarding": {
     "title": "ਤੁਹਾਡੇ ਅਤੇ ਤੁਹਾਡੇ ਖੇਤ ਬਾਰੇ",

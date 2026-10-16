@@ -8,6 +8,7 @@ from app.auth.dependencies import DbSession
 from app.auth.schemas import (
     AdminLogin,
     FarmerLogin,
+    LoginMethods,
     OtpRequest,
     OtpRequested,
     RefreshRequest,
@@ -21,9 +22,15 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 UserAgent = Annotated[str | None, Header()]
 
 
+@router.get("/methods")
+async def methods() -> LoginMethods:
+    """Which sign-in methods this server offers, so the app only shows ones that work."""
+    return LoginMethods(**service.login_methods())
+
+
 @router.post("/otp", dependencies=[Depends(rate_limit("otp", 10))])
 async def request_otp(body: OtpRequest, session: DbSession) -> OtpRequested:
-    issued = await service.request_otp(session, body.phone)
+    issued = await service.request_otp(session, body.identifier, body.via)
     settings = get_settings()
     dev_otp = issued.code if settings.environment == "development" or settings.demo_login else None
     return OtpRequested(expires_in=issued.expires_in, dev_otp=dev_otp)
@@ -31,7 +38,9 @@ async def request_otp(body: OtpRequest, session: DbSession) -> OtpRequested:
 
 @router.post("/login", dependencies=[Depends(rate_limit("login", 10))])
 async def login(body: FarmerLogin, session: DbSession, user_agent: UserAgent = None) -> TokenPair:
-    return await service.login_farmer(session, body.phone, body.otp, body.language, user_agent)
+    return await service.login_farmer(
+        session, body.identifier, body.otp, body.language, user_agent, body.via
+    )
 
 
 @router.post("/admin/login", dependencies=[Depends(rate_limit("admin_login", 5))])

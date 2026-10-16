@@ -30,7 +30,18 @@
     "verify": "आगे बढ़ें",
     "resend": "कोड दोबारा भेजें",
     "changeNumber": "नंबर बदलें",
-    "devCode": "टेस्ट कोड: {{code}}"
+    "devCode": "टेस्ट कोड: {{code}}",
+    "titleEmail": "अपने ईमेल से साइन इन करें",
+    "noPasswordEmail": "पासवर्ड की ज़रूरत नहीं। हम आपको ईमेल से कोड भेजेंगे।",
+    "email": "ईमेल पता",
+    "emailPlaceholder": "name@example.com",
+    "codeSentEmail": "हमने {{email}} पर कोड भेजा है।",
+    "useEmail": "इसके बजाय ईमेल इस्तेमाल करें",
+    "usePhone": "इसके बजाय मोबाइल नंबर इस्तेमाल करें",
+    "changeEmail": "ईमेल बदलें",
+    "server": "सर्वर",
+    "serverHint": "इसे तभी बदलें जब आपको दूसरा सर्वर पता दिया गया हो।",
+    "saveServer": "सहेजें"
   },
   "onboarding": {
     "title": "आपके और आपके खेत के बारे में",

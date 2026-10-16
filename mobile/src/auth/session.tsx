@@ -4,6 +4,7 @@ import { api } from '@/api/client';
 import type { Language, TokenPair } from '@/api/types';
 import { currentLanguage, initI18n, setLanguage } from '@/i18n';
 
+import { loadServerAddress } from '@/config';
 import { clearTokens, getRefreshToken, loadTokens, onSessionChange, saveTokens } from './tokens';
 
 /**
@@ -29,6 +30,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     (async () => {
+      await loadServerAddress();
       const saved = await initI18n();
       const signedIn = await loadTokens();
       if (!active) return;

@@ -594,3 +594,82 @@ async def test_support_is_private_to_each_side(client, farmer, admin):
     assert (await client.get(f"{API}/admin/support/threads", headers=farmer)).status_code == 403
     assert (await client.post(f"{API}/support", headers=admin, json={"body": "hi"})).status_code == 403
     assert (await client.post(f"{API}/support", headers=farmer, json={"body": ""})).status_code == 422
+
+
+# --- E-mail sign-in --------------------------------------------------------------------------
+
+
+async def test_farmer_can_sign_in_with_an_emailed_code_and_phone_login_still_works(client, admin, monkeypatch):
+    import re
+
+    from app.auth import service as auth_service
+
+    mailbox: list[tuple[str, str]] = []
+
+    class Mailer:
+        async def send(self, to, subject, text):
+            mailbox.append((to, text))
+
+    monkeypatch.setattr(auth_service, "get_email_sender", lambda: Mailer())
+
+    def last_code(address: str) -> str:
+        text = next(t for to, t in reversed(mailbox) if to == address)
+        match = re.search(r'[0-9]{6}', text)
+        assert match, (text, mailbox)
+        return match.group(0)
+
+    methods = (await client.get(f"{API}/auth/methods")).json()
+    assert methods == {"phone": True, "email": True}  # development: both are offered
+
+    asked = await client.post(f"{API}/auth/otp", json={"email": "Farmer.One@Example.com"})
+    assert asked.status_code == 200, asked.text
+    code = last_code("farmer.one@example.com")  # addresses are stored lower-case
+    bad = await client.post(f"{API}/auth/login", json={"email": "farmer.one@example.com", "otp": "000000"})
+    assert bad.status_code == 401
+    ok = await client.post(f"{API}/auth/login", json={"email": "FARMER.ONE@example.com", "otp": code, "language": "hi"})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["is_new_user"] is True
+    headers = {"Authorization": f"Bearer {ok.json()['access_token']}"}
+    profile = (await client.get(f"{API}/farmer/profile", headers=headers)).json()
+    assert profile["phone"] == "" and profile["preferred_language"] == "hi"
+
+    # The same address signs in to the same account next time.
+    await client.post(f"{API}/auth/otp", json={"email": "farmer.one@example.com"})
+    again = last_code("farmer.one@example.com")
+    second = await client.post(f"{API}/auth/login", json={"email": "farmer.one@example.com", "otp": again})
+    assert second.json()["is_new_user"] is False
+
+    # The admin can find and message the e-mail farmer; the address stands in for the number.
+    await client.post(f"{API}/support", headers=headers, json={"body": "hello team"})
+    threads = (await client.get(f"{API}/admin/support/threads", headers=admin)).json()["items"]
+    assert any(t["phone"] == "farmer.one@example.com" for t in threads)
+
+
+async def test_sign_in_needs_exactly_one_of_phone_or_email(client):
+    neither = await client.post(f"{API}/auth/otp", json={})
+    both = await client.post(f"{API}/auth/otp", json={"phone": "9876543210", "email": "a@b.co"})
+    assert neither.status_code == 422 and both.status_code == 422
+    assert (await client.post(f"{API}/auth/otp", json={"email": "not-an-email"})).status_code == 422
+
+
+async def test_email_only_deployment_switches_phone_login_off(client, monkeypatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("JWT_SECRET", "x" * 40)
+    monkeypatch.setenv("SMS_PROVIDER", "console")
+    monkeypatch.setenv("EMAIL_PROVIDER", "smtp")
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    monkeypatch.setenv("SMTP_USER", "u")
+    monkeypatch.setenv("SMTP_PASSWORD", "p")
+    monkeypatch.setenv("SMTP_FROM", "AgriSmart <noreply@example.com>")
+    monkeypatch.setenv("DEMO_LOGIN", "false")
+    get_settings.cache_clear()
+    try:
+        assert get_settings().email_provider == "smtp"
+        assert (await client.get(f"{API}/auth/methods")).json() == {"phone": False, "email": True}
+        refused = await client.post(f"{API}/auth/otp", json={"phone": "9876543210"})
+        assert refused.status_code == 503 and refused.json()["error"]["code"] == "sms_unavailable"
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()

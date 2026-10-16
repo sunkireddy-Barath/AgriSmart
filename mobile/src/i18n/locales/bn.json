@@ -30,7 +30,18 @@
     "verify": "এগিয়ে যান",
     "resend": "আবার কোড পাঠান",
     "changeNumber": "নম্বর বদলান",
-    "devCode": "পরীক্ষার কোড: {{code}}"
+    "devCode": "পরীক্ষার কোড: {{code}}",
+    "titleEmail": "আপনার ইমেল দিয়ে সাইন ইন করুন",
+    "noPasswordEmail": "পাসওয়ার্ড লাগবে না। আমরা ইমেলে কোড পাঠাব।",
+    "email": "ইমেল ঠিকানা",
+    "emailPlaceholder": "name@example.com",
+    "codeSentEmail": "আমরা {{email}} ঠিকানায় কোড পাঠিয়েছি।",
+    "useEmail": "এর বদলে ইমেল ব্যবহার করুন",
+    "usePhone": "এর বদলে মোবাইল নম্বর ব্যবহার করুন",
+    "changeEmail": "ইমেল বদলান",
+    "server": "সার্ভার",
+    "serverHint": "আপনাকে অন্য সার্ভারের ঠিকানা দেওয়া হলেই এটি বদলান।",
+    "saveServer": "সংরক্ষণ"
   },
   "onboarding": {
     "title": "আপনার ও আপনার জমির কথা",

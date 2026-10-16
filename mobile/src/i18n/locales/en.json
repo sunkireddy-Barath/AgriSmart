@@ -30,7 +30,18 @@
     "verify": "Continue",
     "resend": "Send code again",
     "changeNumber": "Change number",
-    "devCode": "Test code: {{code}}"
+    "devCode": "Test code: {{code}}",
+    "titleEmail": "Sign in with your e-mail",
+    "noPasswordEmail": "No password needed. We e-mail you a code.",
+    "email": "E-mail address",
+    "emailPlaceholder": "name@example.com",
+    "codeSentEmail": "We sent a code to {{email}}.",
+    "useEmail": "Use e-mail instead",
+    "usePhone": "Use mobile number instead",
+    "changeEmail": "Change e-mail",
+    "server": "Server",
+    "serverHint": "Only change this if you were given a different server address.",
+    "saveServer": "Save"
   },
   "onboarding": {
     "title": "About you and your farm",

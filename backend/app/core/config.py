@@ -120,6 +120,13 @@ class Settings(BaseSettings):
     # "console" only logs messages (development). Production needs "twilio": without a real
     # SMS provider no farmer can receive a login code.
     sms_provider: Literal["console", "twilio"] = "console"
+    # Login codes by e-mail: free through any SMTP service (Gmail app password, Brevo, ...).
+    email_provider: Literal["console", "smtp"] = "console"
+    smtp_host: str = ""
+    smtp_port: int = 587  # 587 = STARTTLS, 465 = implicit TLS
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = ""
     # Free demo deployments have no SMS provider. With this on, the login code is returned in
     # the API response and shown in the app, so ANYONE can sign in as ANY phone number.
     # Never enable it with real farmers' data.
@@ -151,8 +158,20 @@ def get_settings() -> Settings:
     if settings.is_production and settings.jwt_secret.get_secret_value().startswith("change-me"):
         raise RuntimeError("JWT_SECRET must be set to a strong random value in production")
     if settings.is_production and not settings.demo_login:
-        _check_production_sms(settings)
+        _check_production_login(settings)
     return settings
+
+
+def _check_production_login(settings: Settings) -> None:
+    """Farmers need some way to receive a login code: e-mail through SMTP, or SMS."""
+    if settings.email_provider == "smtp":
+        if not (settings.smtp_host and settings.smtp_user and settings.smtp_from):
+            raise RuntimeError(
+                "EMAIL_PROVIDER=smtp needs SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM"
+            )
+        if settings.sms_provider == "console":
+            return  # e-mail-only deployment: phone login is switched off
+    _check_production_sms(settings)
 
 
 def _check_production_sms(settings: Settings) -> None:

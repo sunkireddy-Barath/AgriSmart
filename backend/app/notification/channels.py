@@ -1,6 +1,10 @@
 """Outbound delivery channels behind small interfaces, so providers can be swapped."""
 
+import asyncio
 import logging
+import smtplib
+import ssl
+from email.message import EmailMessage
 from typing import Protocol
 
 from app.core.config import get_settings
@@ -26,6 +30,45 @@ class ConsoleSmsSender:
 
     async def send(self, phone: str, text: str) -> None:
         logger.info("sms_outbound", extra={"to": phone[-4:].rjust(len(phone), "*"), "text": text})
+
+
+class EmailSender(Protocol):
+    async def send(self, to: str, subject: str, text: str) -> None: ...
+
+
+class ConsoleEmailSender:
+    """Development sender: writes the e-mail to the log instead of sending it."""
+
+    async def send(self, to: str, subject: str, text: str) -> None:
+        logger.info("email_outbound", extra={"to": to, "subject": subject, "text": text})
+
+
+class SmtpEmailSender:
+    """Plain SMTP (STARTTLS on 587, implicit TLS on 465). Works with Gmail app passwords,
+    Brevo, Resend's SMTP relay or any other provider; blocking I/O runs in a thread."""
+
+    async def send(self, to: str, subject: str, text: str) -> None:
+        settings = get_settings()
+        message = EmailMessage()
+        message["From"], message["To"], message["Subject"] = settings.smtp_from, to, subject
+        message.set_content(text)
+        try:
+            await asyncio.to_thread(self._deliver, message)
+        except Exception as exc:
+            raise DeliveryError(f"smtp error: {type(exc).__name__}") from exc
+
+    @staticmethod
+    def _deliver(message: EmailMessage) -> None:
+        settings = get_settings()
+        context = ssl.create_default_context()
+        if settings.smtp_port == 465:
+            server = smtplib.SMTP_SSL(settings.smtp_host, 465, timeout=20, context=context)
+        else:
+            server = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=20)
+            server.starttls(context=context)
+        with server:
+            server.login(settings.smtp_user, settings.smtp_password.get_secret_value())
+            server.send_message(message)
 
 
 class ExpoPushSender:
@@ -78,6 +121,10 @@ class TwilioSmsSender:
 
 def get_sms_sender() -> SmsSender:
     return TwilioSmsSender() if get_settings().sms_provider == "twilio" else ConsoleSmsSender()
+
+
+def get_email_sender() -> EmailSender:
+    return SmtpEmailSender() if get_settings().email_provider == "smtp" else ConsoleEmailSender()
 
 
 def get_push_sender() -> ExpoPushSender:

@@ -30,7 +30,18 @@
     "verify": "पुढे चला",
     "resend": "कोड पुन्हा पाठवा",
     "changeNumber": "नंबर बदला",
-    "devCode": "चाचणी कोड: {{code}}"
+    "devCode": "चाचणी कोड: {{code}}",
+    "titleEmail": "तुमच्या ईमेलने साइन इन करा",
+    "noPasswordEmail": "पासवर्ड नको. आम्ही ईमेलवर कोड पाठवतो.",
+    "email": "ईमेल पत्ता",
+    "emailPlaceholder": "name@example.com",
+    "codeSentEmail": "आम्ही {{email}} वर कोड पाठवला आहे.",
+    "useEmail": "त्याऐवजी ईमेल वापरा",
+    "usePhone": "त्याऐवजी मोबाइल नंबर वापरा",
+    "changeEmail": "ईमेल बदला",
+    "server": "सर्व्हर",
+    "serverHint": "तुम्हाला वेगळा सर्व्हर पत्ता दिला असेल तरच हे बदला.",
+    "saveServer": "जतन करा"
   },
   "onboarding": {
     "title": "तुमच्याबद्दल आणि तुमच्या शेताबद्दल",

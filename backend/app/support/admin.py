@@ -72,7 +72,8 @@ async def list_threads(
     )
     rows = (
         await session.execute(
-            select(Farmer, SupportMessage, latest.c.n)
+            select(Farmer, SupportMessage, latest.c.n, User.email)
+            .join(User, User.id == Farmer.user_id)
             .join(latest, latest.c.farmer_id == Farmer.id)
             .join(
                 SupportMessage,
@@ -87,7 +88,7 @@ async def list_threads(
         ThreadRow(
             farmer_id=f.id,
             name=f.name,
-            phone=f.phone,
+            phone=f.phone or email or "",
             language=f.preferred_language.value,
             last_message=m.body[:200],
             last_sender=m.sender,
@@ -95,7 +96,7 @@ async def list_threads(
             messages=n,
             awaiting_reply=m.sender == "farmer",
         )
-        for f, m, n in rows
+        for f, m, n, email in rows
     ]
     awaiting = sum(1 for i in items if i.awaiting_reply)
     if only_awaiting:
@@ -106,18 +107,19 @@ async def list_threads(
 async def _farmer_brief(session: AsyncSession, farmer_id: uuid.UUID) -> FarmerBrief:
     row = (
         await session.execute(
-            select(Farmer, Location.state, Location.district)
+            select(Farmer, Location.state, Location.district, User.email)
+            .join(User, User.id == Farmer.user_id)
             .outerjoin(Location, Location.id == Farmer.location_id)
             .where(Farmer.id == farmer_id)
         )
     ).first()
     if row is None:
         raise NotFound("Farmer not found")
-    farmer, state, district = row
+    farmer, state, district, email = row
     return FarmerBrief(
         id=farmer.id,
         name=farmer.name,
-        phone=farmer.phone,
+        phone=farmer.phone or email or "",
         language=farmer.preferred_language.value,
         state=state,
         district=district,
