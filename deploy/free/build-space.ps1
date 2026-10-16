@@ -47,5 +47,5 @@ AgriSmart API and worker. See the project repository for details.
 "@ | Set-Content (Join-Path $out "README.md") -Encoding utf8
 
 # Large model files go through Git LFS/Xet on Hugging Face.
-"models/**/*.onnx filter=lfs diff=lfs merge=lfs -text`nmodels/**/model*.json filter=lfs diff=lfs merge=lfs -text" | Set-Content (Join-Path $out ".gitattributes") -Encoding ascii
+"*.sh text eol=lf`nmodels/**/*.onnx filter=lfs diff=lfs merge=lfs -text`nmodels/**/model*.json filter=lfs diff=lfs merge=lfs -text" | Set-Content (Join-Path $out ".gitattributes") -Encoding ascii
 "{0:N0} MB ready in {1}" -f ((Get-ChildItem $out -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), $out
