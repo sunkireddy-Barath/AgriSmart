@@ -52,6 +52,10 @@ flowchart LR
 * **API replicas are stateless.** They scale behind nginx. CPU-bound inference runs in a
   bounded thread pool (`ML_MAX_CONCURRENCY`). Rate limits, idempotency keys, request IDs,
   JSON logs, Prometheus `/metrics`, and `/health` and `/ready` checks are built in.
+* **Photos are checked before the model sees them.** Blurry, flat, gradient or pure-noise
+  images are refused with a "retake the photo" message in the farmer's language, because the
+  disease model alone accepted 99 % of gradients and 84 % of noise at its threshold
+  (`ml/eval_robustness.py` measures this: clean, damaged and non-leaf inputs).
 * **Models are immutable, versioned artifacts** (`crop_v1`, `yield_v2`, …) with their metrics
   in `metadata.json`. Activating a version in the admin switches every replica within a
   minute. Rolling back is the same action.
@@ -166,7 +170,7 @@ The Postgres connection budget is documented in `docker-compose.yml`. Put models
 
 | Part | Command | Status |
 |---|---|---|
-| Backend | `pytest` (SQLite) · `TEST_DATABASE_URL=postgresql+asyncpg://… pytest` | 158 passed on both |
+| Backend | `pytest` (SQLite) · `TEST_DATABASE_URL=postgresql+asyncpg://… pytest` | 204 passed (SQLite) |
 | Backend lint | `ruff check app` | clean |
 | ML contract | `cd ml; pytest tests` | 6 passed |
 | Mobile | `npm run typecheck` · `npm run lint` · `npx expo export --platform web` | clean |

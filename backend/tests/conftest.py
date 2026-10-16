@@ -219,11 +219,16 @@ def build_image_model(name: str, labels: list[str], version: str) -> None:
     )
 
 
-def solid_jpeg(rgb: tuple[int, int, int], size: int = 200) -> bytes:
+def solid_jpeg(rgb: tuple[int, int, int], size: int = 200, *, textured: bool = True) -> bytes:
+    """A single-colour photo. Textured by default, since flat images are rejected as unclear."""
     import io
 
+    import numpy as np
     from PIL import Image
 
+    base = np.full((size, size, 3), rgb, dtype=np.int16)
+    if textured:
+        base += np.random.default_rng(1).integers(-40, 41, (size, size, 1), dtype=np.int16)
     buffer = io.BytesIO()
-    Image.new("RGB", (size, size), rgb).save(buffer, format="JPEG")
+    Image.fromarray(np.clip(base, 0, 255).astype("uint8")).save(buffer, format="JPEG", quality=95)
     return buffer.getvalue()

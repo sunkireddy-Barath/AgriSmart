@@ -370,6 +370,7 @@
     "market_unavailable": "Market price service is not reachable. Please try later.",
     "invalid_image": "That photo could not be read. Please take another.",
     "image_too_small": "The photo is too small. Please move closer.",
+    "image_unclear": "The photo is blurry or not a clear leaf or pest. Hold steady, in daylight, close to one leaf.",
     "file_too_large": "The photo is too large.",
     "unsupported_media_type": "Please use a normal photo from your camera or gallery.",
     "asr_unavailable": "Voice questions are not available yet. Please type.",

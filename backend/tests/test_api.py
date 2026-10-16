@@ -200,6 +200,15 @@ async def test_disease_prediction_is_idempotent(client, farmer, disease_model):
     assert first.json()["request_id"] == second.json()["request_id"] == key
 
 
+async def test_blurry_or_featureless_photo_asks_for_a_retake(client, farmer, disease_model):
+    flat = solid_jpeg((20, 200, 20), textured=False)
+    response = await client.post(
+        f"{API}/disease/predict", headers=farmer,
+        files={"image": ("leaf.jpg", flat, "image/jpeg")})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "image_unclear"
+
+
 async def test_non_image_upload_is_rejected(client, farmer, disease_model):
     fake = b"<?php system($_GET['c']); ?>"
     response = await client.post(f"{API}/disease/predict", headers=farmer,

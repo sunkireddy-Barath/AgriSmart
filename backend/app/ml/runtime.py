@@ -89,6 +89,23 @@ class TabularQuantileRegressor:
         return dict(zip(self.quantiles, (float(v) for v in ordered), strict=True))
 
 
+# Laplacian variance of the 224px crop. Sharp leaf/pest photos sit at 50+ (1st percentile of
+# the test sets); blur, flat colours and gradients fall below 20; sensor-style noise is above
+# 30000. Measured by ml/eval_robustness.py: without this gate the disease model accepted 99% of
+# gradients and 84% of noise images at its confidence threshold.
+_MIN_SHARPNESS = 20.0
+_MAX_SHARPNESS = 30000.0
+
+
+def _reject_unclear(image: Image.Image) -> None:
+    grey = np.asarray(image.convert("L"), dtype=np.float32)
+    laplacian = (
+        grey[1:-1, 1:-1] * 4 - grey[:-2, 1:-1] - grey[2:, 1:-1] - grey[1:-1, :-2] - grey[1:-1, 2:]
+    )
+    if not _MIN_SHARPNESS <= float(laplacian.var()) <= _MAX_SHARPNESS:
+        raise InvalidInput("The photo is blurry or not a clear subject", code="image_unclear")
+
+
 class ImageClassifier:
     def __init__(self, directory: Path, metadata: dict[str, Any]) -> None:
         import onnxruntime as ort
@@ -129,6 +146,7 @@ class ImageClassifier:
         top = (image.height - self._size) // 2
         image = image.crop((left, top, left + self._size, top + self._size))
 
+        _reject_unclear(image)
         array = np.asarray(image, dtype=np.float32).transpose(2, 0, 1) / 255.0
         return ((array - self._mean) / self._std)[np.newaxis, ...]
 
