@@ -117,6 +117,33 @@ async def activate(name: str, version: str) -> None:
     print(f"{name}/{version} is now active.")
 
 
+async def lock_down_public_api() -> None:
+    """On Supabase, every table in `public` is also served over its REST API to anyone holding the
+    project's (public) anon key. The backend connects as the table owner, which ignores row
+    security, so turning it on with no policies and revoking the API roles' grants closes that
+    door without affecting the app. A no-op on any database without those roles."""
+    from sqlalchemy import text
+
+    async with SessionFactory() as session:
+        if not await session.scalar(text("select 1 from pg_roles where rolname = 'anon'")):
+            return
+        tables = (
+            await session.scalars(
+                text("select tablename from pg_tables where schemaname = 'public'")
+            )
+        ).all()
+        for table in tables:
+            await session.execute(text(f'alter table public."{table}" enable row level security'))
+        await session.execute(
+            text("revoke all on all tables in schema public from anon, authenticated")
+        )
+        await session.execute(
+            text("revoke all on all sequences in schema public from anon, authenticated")
+        )
+        await session.commit()
+    print(f"Row security on and API-role access revoked for {len(tables)} tables.")
+
+
 async def bootstrap() -> None:
     """Idempotent first-run setup for hosts with no shell: seed the reference data, register and
     activate the newest model on disk for every model that has none active, and create the
@@ -127,6 +154,7 @@ async def bootstrap() -> None:
     from app.core.config import get_settings
     from app.ml.models import MLModel
 
+    await lock_down_public_api()
     await seed()
     root = get_settings().model_dir
     for name in ModelName:
