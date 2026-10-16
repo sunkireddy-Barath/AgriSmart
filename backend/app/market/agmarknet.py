@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta, timezone
 from app.core.errors import ServiceUnavailable
 from app.core.http import get_http_client
 from app.core.observability import metrics
-from app.market.providers import PriceObservation
+from app.market.providers import PriceObservation, state_spellings
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ def _norm(text: str) -> str:
 
 
 def _clean(text: str) -> str:
-    """"Kovilpatti(Uzhavar Sandhai )" -> "Kovilpatti (Uzhavar Sandhai)"."""
+    """ "Kovilpatti(Uzhavar Sandhai )" -> "Kovilpatti (Uzhavar Sandhai)"."""
     text = re.sub(r"\s*\(\s*", " (", text)
     text = re.sub(r"\s*\)", ")", text)
     return " ".join(text.split())
@@ -154,7 +154,10 @@ class AgmarknetProvider:
     async def fetch(self, *, commodity: str, state: str | None) -> list[PriceObservation]:
         await self._load_states()
         if state:
-            known = self._states.get(_norm(state))
+            known = next(
+                (hit for name in state_spellings(state) if (hit := self._states.get(_norm(name)))),
+                None,
+            )
             targets = [known] if known else []
         else:
             targets = list(self._states.values())

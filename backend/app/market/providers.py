@@ -29,7 +29,7 @@ class PriceObservation:
 
 
 def _clean_name(text: str) -> str:
-    """"Pune(Pimpri )" -> "Pune (Pimpri)"."""
+    """ "Pune(Pimpri )" -> "Pune (Pimpri)"."""
     text = re.sub(r"\s*\(\s*", " (", text)
     text = re.sub(r"\s*\)", ")", text)
     return " ".join(text.split())
@@ -39,6 +39,28 @@ class MarketPriceProvider(Protocol):
     name: str
 
     async def fetch(self, *, commodity: str, state: str | None) -> list[PriceObservation]: ...
+
+
+# Government feeds spell some states differently from the standard names the app uses.
+# Keys are lower-case with only letters; values are every spelling to try, standard first.
+_STATE_SPELLINGS: dict[str, tuple[str, ...]] = {
+    "chhattisgarh": ("Chhattisgarh", "Chattisgarh"),
+    "uttarakhand": ("Uttarakhand", "Uttrakhand"),
+    "delhi": ("Delhi", "NCT of Delhi"),
+    "newdelhi": ("Delhi", "NCT of Delhi"),
+    "puducherry": ("Puducherry", "Pondicherry"),
+    "kerala": ("Kerala", "Keralam"),
+    "keralam": ("Keralam", "Kerala"),
+    "andamanandnicobarislands": ("Andaman and Nicobar", "Andaman and Nicobar Islands"),
+    "andamanandnicobar": ("Andaman and Nicobar", "Andaman and Nicobar Islands"),
+    "odisha": ("Odisha", "Orissa"),
+}
+
+
+def state_spellings(state: str) -> tuple[str, ...]:
+    """The spellings a feed might use for a state, the given one first."""
+    key = "".join(ch for ch in state.lower() if ch.isalpha())
+    return (state, *(s for s in _STATE_SPELLINGS.get(key, ()) if s != state))
 
 
 class DataGovInProvider:
@@ -62,6 +84,13 @@ class DataGovInProvider:
         self._url = f"{base_url.rstrip('/')}/{self._RESOURCE}"
 
     async def fetch(self, *, commodity: str, state: str | None) -> list[PriceObservation]:
+        for spelling in state_spellings(state) if state else (None,):
+            observations = await self._fetch(commodity, spelling)
+            if observations:
+                return observations
+        return []
+
+    async def _fetch(self, commodity: str, state: str | None) -> list[PriceObservation]:
         params = {
             "api-key": self._api_key,
             "format": "json",
@@ -128,7 +157,7 @@ class FallbackProvider:
 
     async def fetch(self, *, commodity: str, state: str | None) -> list[PriceObservation]:
         try:
-            return await self._primary.fetch(commodity=commodity, state=state)
+            observations = await self._primary.fetch(commodity=commodity, state=state)
         except ServiceUnavailable:
             logger.warning(
                 "market_provider_fallback",
@@ -137,9 +166,17 @@ class FallbackProvider:
             observations = await self._backup.fetch(commodity=commodity, state=state)
             self.name = self._backup.name
             return observations
-
-
-_agmarknet: MarketPriceProvider | None = None
+        if observations:
+            self.name = self._primary.name
+            return observations
+        # Empty can mean the primary is silently throttling; the backup may know better.
+        try:
+            backup = await self._backup.fetch(commodity=commodity, state=state)
+        except ServiceUnavailable:
+            return observations
+        if backup:
+            self.name = self._backup.name
+        return backup or observations
 
 
 def get_market_provider() -> MarketPriceProvider:

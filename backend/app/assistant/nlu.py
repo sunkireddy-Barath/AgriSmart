@@ -83,11 +83,24 @@ def _score(
     return sum(1.0 + 0.5 * k.count(" ") for k in hits), hits
 
 
+def _inflected_stems(name: str) -> list[str]:
+    """Marathi nouns ending in ा change their stem before case endings:
+    कांदा → कांद्याचा, बटाटा → बटाट्याचा, हरभरा → हरभऱ्याचा."""
+    if len(name) > 3 and name.endswith("ा") and "ऀ" <= name[0] <= "ॿ":
+        stem = name[:-1]
+        stems = [stem + "्या"]
+        if stem.endswith("र"):
+            stems.append(stem[:-1] + "ऱ्या")
+        return stems
+    return []
+
+
 def find_crop(text: str, catalog: dict[str, CropInfo], endings: tuple[str, ...] = ()) -> str | None:
     """Longest matching crop name/alias in any language, so 'black gram' beats 'gram'."""
     best: tuple[int, str] | None = None
     for slug, info in catalog.items():
-        for name in [*info.names.values(), *info.aliases, slug.replace("_", " ")]:
+        names = [*info.names.values(), *info.aliases, slug.replace("_", " ")]
+        for name in [*names, *(v for n in names for v in _inflected_stems(n))]:
             if name and _contains(text, name, endings) and (best is None or len(name) > best[0]):
                 best = (len(name), slug)
     return best[1] if best else None

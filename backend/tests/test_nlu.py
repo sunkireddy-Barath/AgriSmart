@@ -48,6 +48,8 @@ CASES = [
     # Marathi
     ("mr", "उद्या पाऊस पडेल का?", Intent.WEATHER, None),
     ("mr", "कांदा भाव काय आहे?", Intent.MARKET_PRICE, "onion"),
+    ("mr", "कांद्याचा बाजारभाव सांगा", Intent.MARKET_PRICE, "onion"),
+    ("mr", "बटाट्याचा भाव किती आहे?", Intent.MARKET_PRICE, "potato"),
     ("mr", "कोणते पीक घ्यावे?", Intent.CROP_RECOMMENDATION, None),
     ("mr", "पीएम किसान योजना", Intent.SCHEMES, None),
     # Bengali

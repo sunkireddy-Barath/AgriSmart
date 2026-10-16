@@ -125,3 +125,40 @@ async def test_fallback_provider_uses_backup_when_primary_is_down():
     provider = FallbackProvider(Down(), Up())
     assert await provider.fetch(commodity="Wheat", state=None) == ["row"]
     assert provider.name == "data_gov_in"
+
+
+@pytest.mark.parametrize(
+    ("given", "feed_spelling"),
+    [("Chhattisgarh", "Chattisgarh"), ("Uttarakhand", "Uttrakhand"), ("Delhi", "NCT of Delhi"),
+     ("Puducherry", "Pondicherry"), ("Kerala", "Keralam"), ("Maharashtra", "Maharashtra")],
+)
+def test_state_spellings_cover_the_feeds_names(given, feed_spelling):
+    from app.market.providers import state_spellings
+
+    assert state_spellings(given)[0] == given
+    assert feed_spelling in state_spellings(given)
+
+
+async def test_backup_is_used_when_the_primary_returns_nothing():
+    from datetime import date
+
+    from app.market.providers import FallbackProvider, PriceObservation
+
+    class Empty:
+        name = "primary"
+
+        async def fetch(self, *, commodity, state):
+            return []
+
+    class Full:
+        name = "backup"
+
+        async def fetch(self, *, commodity, state):
+            return [PriceObservation(state="Kerala", district="", market="M", commodity="Onion",
+                                     variety="", grade="", arrival_date=date(2026, 1, 1),
+                                     min_price=1, max_price=3, modal_price=2)]
+
+    provider = FallbackProvider(Empty(), Full())
+    assert len(await provider.fetch(commodity="Onion", state="Kerala")) == 1
+    assert provider.name == "backup"
+    assert await FallbackProvider(Empty(), Empty()).fetch(commodity="Onion", state=None) == []
