@@ -100,7 +100,8 @@
     "schemes": "Schemes",
     "calendar": "Farm calendar",
     "profit": "Profit",
-    "yield": "Yield"
+    "yield": "Yield",
+    "support": "Help & support"
   },
   "assistant": {
     "title": "Ask AgriSmart",
@@ -407,5 +408,14 @@
       "disease": "Disease",
       "emergency": "Emergency"
     }
+  },
+  "support": {
+    "title": "Contact the AgriSmart team",
+    "intro": "Write your problem or question. Our team will reply here.",
+    "placeholder": "Type your message",
+    "send": "Send",
+    "team": "AgriSmart team",
+    "you": "You",
+    "newReply": "The AgriSmart team replied to you"
   }
 }

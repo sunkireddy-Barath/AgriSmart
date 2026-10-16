@@ -554,3 +554,43 @@ async def test_subject_gate_marks_photos_that_are_not_a_leaf_as_uncertain(client
                               files={"image": ("wall.jpg", solid_jpeg((30, 200, 30)), "image/jpeg")})
     assert other.status_code == 200, other.text
     assert not other.json()["accepted"]
+
+
+# --- Help desk: farmer <-> admin ------------------------------------------------------------
+
+
+async def test_farmer_and_admin_can_talk_and_admin_sees_the_farmers_activity(client, farmer, admin):
+    sent = await client.post(f"{API}/support", headers=farmer, json={"body": "My tomato leaves curl"})
+    assert sent.status_code == 201, sent.text
+    me = (await client.get(f"{API}/farmer/profile", headers=farmer)).json()
+
+    threads = (await client.get(f"{API}/admin/support/threads", headers=admin)).json()
+    row = next(t for t in threads["items"] if t["farmer_id"] == me["id"])
+    assert row["awaiting_reply"] and "tomato" in row["last_message"] and threads["awaiting"] >= 1
+
+    detail = await client.get(f"{API}/admin/support/threads/{me['id']}", headers=admin)
+    assert detail.status_code == 200 and detail.json()["messages"][-1]["sender"] == "farmer"
+
+    replied = await client.post(f"{API}/admin/support/threads/{me['id']}/reply", headers=admin,
+                                json={"body": "Please send a photo in the Plant Doctor."})
+    assert replied.status_code == 201, replied.text
+    row = next(t for t in (await client.get(f"{API}/admin/support/threads", headers=admin)).json()["items"]
+               if t["farmer_id"] == me["id"])
+    assert not row["awaiting_reply"]
+
+    assert (await client.get(f"{API}/support/unread", headers=farmer)).json() == {"unread": 1}
+    thread = (await client.get(f"{API}/support", headers=farmer)).json()
+    assert [m["sender"] for m in thread["messages"]][-2:] == ["farmer", "admin"] and thread["unread"] == 1
+    assert (await client.post(f"{API}/support/read", headers=farmer)).status_code == 204
+    assert (await client.get(f"{API}/support/unread", headers=farmer)).json() == {"unread": 0}
+
+    activity = await client.get(f"{API}/admin/farmers/{me['id']}/activity", headers=admin)
+    assert activity.status_code == 200, activity.text
+    body = activity.json()
+    assert body["farmer"]["id"] == me["id"] and isinstance(body["queries"], list)
+
+
+async def test_support_is_private_to_each_side(client, farmer, admin):
+    assert (await client.get(f"{API}/admin/support/threads", headers=farmer)).status_code == 403
+    assert (await client.post(f"{API}/support", headers=admin, json={"body": "hi"})).status_code == 403
+    assert (await client.post(f"{API}/support", headers=farmer, json={"body": ""})).status_code == 422

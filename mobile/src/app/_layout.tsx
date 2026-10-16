@@ -37,6 +37,7 @@ function RootNavigator() {
         <Stack.Screen name="add-farm" />
         <Stack.Screen name="add-crop" />
         <Stack.Screen name="alerts" />
+        <Stack.Screen name="support" />
       </Stack.Protected>
     </Stack>
   );

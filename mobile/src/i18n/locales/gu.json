@@ -100,7 +100,8 @@
     "schemes": "યોજનાઓ",
     "calendar": "ખેતી કેલેન્ડર",
     "profit": "નફો",
-    "yield": "ઉત્પાદન"
+    "yield": "ઉત્પાદન",
+    "support": "મદદ અને સહાય"
   },
   "assistant": {
     "title": "એગ્રીસ્માર્ટને પૂછો",
@@ -407,5 +408,14 @@
       "disease": "રોગ",
       "emergency": "કટોકટી"
     }
+  },
+  "support": {
+    "title": "AgriSmart ટીમનો સંપર્ક કરો",
+    "intro": "તમારી સમસ્યા કે પ્રશ્ન લખો. અમારી ટીમ અહીં જ જવાબ આપશે.",
+    "placeholder": "તમારો સંદેશ લખો",
+    "send": "મોકલો",
+    "team": "AgriSmart ટીમ",
+    "you": "તમે",
+    "newReply": "AgriSmart ટીમે તમને જવાબ આપ્યો"
   }
 }

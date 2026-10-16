@@ -11,6 +11,7 @@ const SECTIONS: { title: string; links: { href: string; label: string }[] }[] = 
       { href: "/farmers", label: "Farmers" },
       { href: "/farms", label: "Farms" },
       { href: "/voice-calls", label: "Voice calls" },
+      { href: "/support", label: "Support inbox" },
     ],
   },
   {

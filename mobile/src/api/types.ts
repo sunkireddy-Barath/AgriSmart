@@ -64,6 +64,19 @@ export interface Inbox {
   items: InboxItem[];
 }
 
+export interface SupportMessage {
+  id: string;
+  sender: 'farmer' | 'admin';
+  body: string;
+  created_at: string;
+  read: boolean;
+}
+
+export interface SupportThread {
+  unread: number;
+  messages: SupportMessage[];
+}
+
 export interface FarmerProfile {
   id: string;
   name: string;

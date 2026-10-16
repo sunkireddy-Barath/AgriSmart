@@ -51,6 +51,15 @@ export async function setFarmerActive(form: FormData): Promise<void> {
   revalidatePath("/farmers");
 }
 
+// --- Support desk -------------------------------------------------------------------------
+
+export async function replyToFarmer(_: ActionState, form: FormData): Promise<ActionState> {
+  const farmerId = text(form, "farmer_id");
+  const body = text(form, "body");
+  if (!body) return { ok: false, message: "Write a reply first." };
+  return attempt(`/support/${farmerId}`, () => api.post(`/admin/support/threads/${farmerId}/reply`, { body }), "Reply sent. The farmer sees it in the app.");
+}
+
 // --- Knowledge ----------------------------------------------------------------------------
 
 export async function verifyKnowledge(_: ActionState, form: FormData): Promise<ActionState> {

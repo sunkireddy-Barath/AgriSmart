@@ -199,3 +199,59 @@ export interface ActionState {
   ok: boolean;
   message: string;
 }
+
+// --- Support desk and per-farmer activity ---------------------------------------------------
+
+export interface SupportThreadRow {
+  farmer_id: string;
+  name: string;
+  phone: string;
+  language: string;
+  last_message: string;
+  last_sender: "farmer" | "admin";
+  last_at: string;
+  messages: number;
+  awaiting_reply: boolean;
+}
+
+export interface SupportThreadPage {
+  items: SupportThreadRow[];
+  awaiting: number;
+}
+
+export interface SupportMessage {
+  id: string;
+  sender: "farmer" | "admin";
+  body: string;
+  created_at: string;
+  read: boolean;
+}
+
+export interface FarmerBrief {
+  id: string;
+  name: string;
+  phone: string;
+  language: string;
+  state: string | null;
+  district: string | null;
+}
+
+export interface SupportThreadDetail {
+  farmer: FarmerBrief;
+  messages: SupportMessage[];
+}
+
+export interface FarmerActivity {
+  farmer: FarmerBrief;
+  joined_at: string;
+  last_login_at: string | null;
+  is_active: boolean;
+  farms: number;
+  questions: number;
+  diagnoses: number;
+  voice_sessions: number;
+  top_intents: { intent: string; count: number }[];
+  queries: { at: string; question: string; answer: string | null; intent: string | null; handled_by: string | null; channel: string }[];
+  diagnosis_log: { at: string; kind: string; label: string; confidence: number; accepted: boolean }[];
+  calls: { at: string; channel: string; seconds: number | null; turns: number }[];
+}

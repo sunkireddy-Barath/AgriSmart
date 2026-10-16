@@ -32,6 +32,8 @@ from app.notification.router import router as notification_router
 from app.pest.router import router as pest_router
 from app.profit.router import router as profit_router
 from app.schemes.router import router as schemes_router
+from app.support.admin import router as support_admin_router
+from app.support.router import router as support_router
 from app.voice.outbound import router as clips_router
 from app.voice.router import router as voice_router
 from app.voice.telephony import router as telephony_router
@@ -113,6 +115,8 @@ for module_router in (
     clips_router,
     notification_router,
     assistant_router,
+    support_router,
+    support_admin_router,
     admin_router,
 ):
     api.include_router(module_router)

@@ -3,7 +3,7 @@ import { type Href, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
-import { useInbox, useProfile, useWeather } from '@/api/hooks';
+import { useInbox, useProfile, useSupportUnread, useWeather } from '@/api/hooks';
 import { MicButton } from '@/components/MicButton';
 import { AppText, Card, type IconName, Notice, Row, Screen, Tile, useErrorText } from '@/components/ui';
 import { colors, radius, spacing, touch } from '@/theme';
@@ -19,6 +19,7 @@ const FEATURES: { key: string; icon: IconName; href: Href; color: string }[] = [
   { key: 'calendar', icon: 'calendar-check', href: '/calendar', color: '#2E7D32' },
   { key: 'yield', icon: 'scale-balance', href: '/yield', color: '#5D4037' },
   { key: 'profit', icon: 'calculator-variant', href: '/profit', color: '#37474F' },
+  { key: 'support', icon: 'face-agent', href: '/support', color: '#00695C' },
 ];
 
 /** Voice first: one huge microphone, the last answer, and shortcuts underneath. */
@@ -29,6 +30,7 @@ export default function Home() {
   const weather = useWeather(Boolean(profile.data?.location?.latitude));
   const inbox = useInbox();
   const unread = inbox.data?.unread ?? 0;
+  const supportUnread = useSupportUnread().data?.unread ?? 0;
   const { phase, messages, errorCode, voiceAvailable, pressMic, handsFree, setHandsFree } = useConversation();
   const lastAnswer = [...messages].reverse().find((m) => m.role === 'assistant');
   const lastQuestion = lastAnswer?.reply?.transcript;
@@ -63,6 +65,14 @@ export default function Home() {
           </Pressable>
         </Row>
       </Row>
+
+      {supportUnread > 0 ? (
+        <Pressable onPress={() => router.push('/support')} accessibilityRole="button" style={styles.typeBar}>
+          <MaterialCommunityIcons name="face-agent" size={26} color={colors.primary} />
+          <AppText variant="bodyStrong" style={{ color: colors.primary, flex: 1 }}>{t('support.newReply')}</AppText>
+          <MaterialCommunityIcons name="chevron-right" size={26} color={colors.primary} />
+        </Pressable>
+      ) : null}
 
       <MicButton phase={phase} onPress={pressMic} />
 

@@ -100,7 +100,8 @@
     "schemes": "योजनाएं",
     "calendar": "खेती कैलेंडर",
     "profit": "मुनाफा",
-    "yield": "पैदावार"
+    "yield": "पैदावार",
+    "support": "मदद और सहायता"
   },
   "assistant": {
     "title": "एग्रीस्मार्ट से पूछें",
@@ -407,5 +408,14 @@
       "disease": "बीमारी",
       "emergency": "आपात"
     }
+  },
+  "support": {
+    "title": "AgriSmart टीम से संपर्क करें",
+    "intro": "अपनी समस्या या सवाल लिखें। हमारी टीम यहीं जवाब देगी।",
+    "placeholder": "अपना संदेश लिखें",
+    "send": "भेजें",
+    "team": "AgriSmart टीम",
+    "you": "आप",
+    "newReply": "AgriSmart टीम ने आपको जवाब दिया"
   }
 }

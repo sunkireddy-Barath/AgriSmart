@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { setFarmerActive } from "@/app/actions/admin";
 import { Badge, ErrorPanel, FilterBar, formatDate, formatNumber, Input, PageHeader, Pagination, Select, Table, Td } from "@/components/ui";
@@ -30,7 +31,7 @@ export default async function FarmersPage(props: PageProps<"/farmers">) {
           <Table head={["Farmer", "Location", "Language", "Channel", "Farms", "Last sign-in", "Status"]} empty={!result.data.items.length}>
             {result.data.items.map((f) => (
               <tr key={f.id}>
-                <Td><p className="font-medium">{f.name || "—"}</p><p className="tabular text-xs text-ink-3">{f.phone}</p></Td>
+                <Td><Link href={`/support/${f.id}`} className="font-medium text-info hover:underline">{f.name || "Unnamed farmer"}</Link><p className="tabular text-xs text-ink-3">{f.phone}</p></Td>
                 <Td>{[f.district, f.state].filter(Boolean).join(", ") || "—"}</Td>
                 <Td>{f.preferred_language.toUpperCase()}</Td>
                 <Td>{f.primary_channel === "phone" ? "Button phone" : "App"}</Td>

@@ -15,6 +15,7 @@ from app.ml.models import MLModel
 from app.notification.models import Notification, NotificationDelivery
 from app.pest.models import Pest
 from app.schemes.models import GovernmentScheme, SchemeRule
+from app.support.models import SupportMessage
 from app.voice.models import VoiceClip, VoiceSession
 from app.weather.models import WeatherCache
 from app.yield_prediction.models import YieldPrediction
@@ -36,6 +37,7 @@ __all__ = [
     "GovernmentScheme",
     "Location",
     "MLModel",
+    "SupportMessage",
     "Market",
     "MarketPrice",
     "Notification",

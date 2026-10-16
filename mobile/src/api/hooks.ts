@@ -13,6 +13,8 @@ import type {
   Farm,
   FarmerProfile,
   Inbox,
+  SupportMessage,
+  SupportThread,
   Language,
   Location,
   NotificationPreferences,
@@ -46,6 +48,7 @@ export const keys = {
   history: (commodity: string) => ['history', commodity] as const,
   inbox: ['inbox'] as const,
   voices: ['voices'] as const,
+  support: ['support'] as const,
 };
 
 // --- Profile & farm ---------------------------------------------------------------------
@@ -241,6 +244,35 @@ export function useMarkRead() {
   return useMutation({
     mutationFn: (ids?: string[]) => api<void>('/notifications/read', { method: 'POST', body: ids ? { ids } : {} }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.inbox }),
+  });
+}
+
+// --- Help desk ---------------------------------------------------------------------------
+
+/** The farmer's conversation with the AgriSmart team; polled so admin replies appear on their own. */
+export const useSupport = () =>
+  useQuery({ queryKey: keys.support, queryFn: () => api<SupportThread>('/support'), refetchInterval: 15_000 });
+
+export const useSupportUnread = () =>
+  useQuery({
+    queryKey: [...keys.support, 'unread'] as const,
+    queryFn: () => api<{ unread: number }>('/support/unread'),
+    refetchInterval: 60_000,
+  });
+
+export function useSendSupport() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) => api<SupportMessage>('/support', { method: 'POST', body: { body } }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.support }),
+  });
+}
+
+export function useMarkSupportRead() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>('/support/read', { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.support }),
   });
 }
 
