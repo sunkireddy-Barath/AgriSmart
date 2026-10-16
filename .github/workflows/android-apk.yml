@@ -1,0 +1,82 @@
+name: Build Android APK
+
+# Builds an installable APK for free on GitHub's runners (no Expo account needed) and
+# publishes it at a fixed download link:
+#   https://github.com/<owner>/<repo>/releases/download/apk-latest/AgriSmart.apk
+#
+# Run it by hand from Actions -> "Build Android APK" -> Run workflow, optionally with the API
+# address the app should talk to. It also runs when the mobile app changes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: "API address baked into the app"
+        default: "https://barath80-project.hf.space"
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url || vars.API_URL || 'https://barath80-project.hf.space' }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Generate the native Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build the release APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx3g"
+
+      - name: Name the APK
+        run: |
+          mkdir -p ../dist
+          cp android/app/build/outputs/apk/release/app-release.apk ../dist/AgriSmart.apk
+          ls -lh ../dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AgriSmart-apk
+          path: dist/AgriSmart.apk
+
+      - name: Publish the download link
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: AgriSmart Android app
+          body: |
+            Install on Android: download **AgriSmart.apk**, open it, and allow "Install unknown apps" for your browser when asked.
+            Talks to: ${{ env.EXPO_PUBLIC_API_URL }}
+          files: dist/AgriSmart.apk
+          make_latest: true
