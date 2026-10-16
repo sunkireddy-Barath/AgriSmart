@@ -170,7 +170,7 @@ The Postgres connection budget is documented in `docker-compose.yml`. Put models
 
 | Part | Command | Status |
 |---|---|---|
-| Backend | `pytest` (SQLite) · `TEST_DATABASE_URL=postgresql+asyncpg://… pytest` | 204 passed (SQLite) |
+| Backend | `pytest` (SQLite) · `TEST_DATABASE_URL=postgresql+asyncpg://… pytest` | 214 passed (SQLite) |
 | Backend lint | `ruff check app` | clean |
 | ML contract | `cd ml; pytest tests` | 6 passed |
 | Mobile | `npm run typecheck` · `npm run lint` · `npx expo export --platform web` | clean |
