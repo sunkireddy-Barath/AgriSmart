@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.calendar.models import CalendarEvent
 from app.calendar.rules import expand_template
 from app.crop.models import Crop
-from app.farm.models import CropCycle
+from app.farm.models import CropCycle, CycleStatus
 
 
 def generate_events_for_cycle(
@@ -45,6 +45,7 @@ async def list_events(
         .join(Crop, Crop.id == CropCycle.crop_id)
         .where(
             CalendarEvent.farmer_id == farmer_id,
+            CropCycle.status != CycleStatus.HARVESTED,
             CalendarEvent.scheduled_on >= start,
             CalendarEvent.scheduled_on <= end,
         )
@@ -58,8 +59,11 @@ async def upcoming_fertilizer_dates(
 ) -> list[date]:
     today = date.today()
     result = await session.scalars(
-        select(CalendarEvent.scheduled_on).where(
+        select(CalendarEvent.scheduled_on)
+        .join(CropCycle, CropCycle.id == CalendarEvent.crop_cycle_id)
+        .where(
             CalendarEvent.farmer_id == farmer_id,
+            CropCycle.status != CycleStatus.HARVESTED,
             CalendarEvent.event_type == "fertilizer",
             CalendarEvent.done.is_(False),
             CalendarEvent.scheduled_on >= today,

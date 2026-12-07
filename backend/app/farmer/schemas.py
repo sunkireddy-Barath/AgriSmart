@@ -39,6 +39,7 @@ class FarmerProfile(BaseModel):
     id: uuid.UUID
     name: str
     phone: str
+    email: str | None = None
     preferred_language: Language
     primary_channel: Channel
     birth_year: int | None

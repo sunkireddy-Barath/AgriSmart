@@ -113,6 +113,27 @@ async def test_crop_cycle_generates_calendar_and_weather_alerts(client, onboarde
     assert "delay_fertilizer" in {a["code"] for a in calendar["weather_alerts"]}
 
 
+async def test_harvested_crop_has_no_more_tasks_or_reminders(client, onboarded_farmer):
+    farm_id = onboarded_farmer["X-Farm-Id"]
+    cycle = (await client.post(f"{API}/farms/{farm_id}/cycles", headers=onboarded_farmer, json={
+        "crop_slug": "rice", "season": "kharif", "sowing_date": date.today().isoformat(), "area_acres": 1,
+    })).json()
+    assert (await client.get(f"{API}/calendar", headers=onboarded_farmer)).json()["events"]
+
+    done = await client.patch(f"{API}/farms/cycles/{cycle['id']}", headers=onboarded_farmer,
+                              json={"status": "harvested", "actual_yield_quintals": 18.5})
+    assert done.status_code == 200 and done.json()["status"] == "harvested"
+    assert (await client.get(f"{API}/calendar", headers=onboarded_farmer)).json()["events"] == []
+
+    from app.core.database import SessionFactory
+    from app.notification.service import queue_calendar_reminders
+
+    async with SessionFactory() as session:
+        await queue_calendar_reminders(session, for_day=date.today())
+    inbox = (await client.get(f"{API}/notifications", headers=onboarded_farmer)).json()["items"]
+    assert not [n for n in inbox if n["category"] == "calendar"]
+
+
 async def test_weather_is_cached_between_requests(client, onboarded_farmer):
     FakeWeather.calls = 0
     for _ in range(3):
@@ -632,6 +653,7 @@ async def test_farmer_can_sign_in_with_an_emailed_code_and_phone_login_still_wor
     headers = {"Authorization": f"Bearer {ok.json()['access_token']}"}
     profile = (await client.get(f"{API}/farmer/profile", headers=headers)).json()
     assert profile["phone"] == "" and profile["preferred_language"] == "hi"
+    assert profile["email"] == "farmer.one@example.com"
 
     # The same address signs in to the same account next time.
     await client.post(f"{API}/auth/otp", json={"email": "farmer.one@example.com"})

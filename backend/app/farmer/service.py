@@ -39,8 +39,9 @@ async def get_or_create_location(session: AsyncSession, data: LocationIn) -> Loc
     return location
 
 
-def to_profile(farmer: Farmer) -> FarmerProfile:
+def to_profile(farmer: Farmer, email: str | None = None) -> FarmerProfile:
     return FarmerProfile(
+        email=email,
         id=farmer.id,
         name=farmer.name,
         phone=farmer.phone,

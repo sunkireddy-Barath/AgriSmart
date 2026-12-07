@@ -193,7 +193,12 @@ async def queue_calendar_reminders(session: AsyncSession, for_day: date | None =
     day = for_day or date.today() + timedelta(days=1)
     rows = await session.execute(
         select(CalendarEvent.farmer_id, func.count())
-        .where(CalendarEvent.scheduled_on == day, CalendarEvent.done.is_(False))
+        .join(CropCycle, CropCycle.id == CalendarEvent.crop_cycle_id)
+        .where(
+            CalendarEvent.scheduled_on == day,
+            CalendarEvent.done.is_(False),
+            CropCycle.status != CycleStatus.HARVESTED,
+        )
         .group_by(CalendarEvent.farmer_id)
     )
     created = 0
