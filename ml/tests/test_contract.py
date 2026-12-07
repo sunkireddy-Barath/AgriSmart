@@ -114,7 +114,10 @@ def test_image_model_roundtrip(tmp_path):
         (root / folder).mkdir(parents=True)
         for i in range(12):
             jitter = tuple(int(np.clip(c + (i * 7 % 30) - 15, 0, 255)) for c in colour)
-            Image.new("RGB", (96, 96), jitter).save(root / folder / f"{i}.jpg")
+            # Blocky texture: the runtime refuses flat or blurry photos before classifying.
+            blocks = np.random.default_rng(i).integers(-60, 60, (12, 12, 1))
+            pixels = np.clip(np.array(jitter) + blocks.repeat(8, axis=0).repeat(8, axis=1), 0, 255)
+            Image.fromarray(pixels.astype(np.uint8)).save(root / folder / f"{i}.jpg")
 
     labels = {k: v for k, v in PEST_LABELS.items() if k in colours}
     samples = vision.scan(vision.find_class_root(tmp_path, labels), labels)
