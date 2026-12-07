@@ -170,12 +170,16 @@ The Postgres connection budget is documented in `docker-compose.yml`. Put models
 
 | Part | Command | Status |
 |---|---|---|
-| Backend | `pytest` (SQLite) · `TEST_DATABASE_URL=postgresql+asyncpg://… pytest` | 214 passed (SQLite) |
+| Backend | `pytest` (SQLite) · `TEST_DATABASE_URL=postgresql+asyncpg://… pytest` | 222 passed (SQLite) |
 | Backend lint | `ruff check app` | clean |
 | ML contract | `cd ml; pytest tests` | 6 passed |
 | Mobile | `npm run typecheck` · `npm run lint` · `npx expo export --platform web` | clean |
 | Admin | `npm run lint` · `npm run build` | clean |
 | Load | `python -m loadtest.loadtest --url … --server-ports …` | 100 farmers through a 3-instance balancer: p95 71 ms, 0 errors; 1,000 farmers: 0 errors. See [`backend/loadtest/README.md`](backend/loadtest/README.md) |
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## Languages
 
