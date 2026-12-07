@@ -81,6 +81,7 @@ export interface FarmerProfile {
   id: string;
   name: string;
   phone: string;
+  email: string | null;
   preferred_language: Language;
   primary_channel: 'app' | 'phone';
   birth_year: number | null;

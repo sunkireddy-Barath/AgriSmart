@@ -344,7 +344,11 @@
     "season": "Season",
     "sowingDate": "Sowing date (YYYY-MM-DD)",
     "area": "Area (acres)",
-    "soilType": "Soil type"
+    "soilType": "Soil type",
+    "editFarm": "Edit farm",
+    "markHarvested": "Mark as harvested",
+    "harvestYield": "Harvest in quintals",
+    "confirmHarvest": "Confirm harvest"
   },
   "profile": {
     "title": "Profile",
@@ -360,7 +364,8 @@
     },
     "signOut": "Sign out",
     "helpline": "Kisan Call Centre (free): 1800-180-1551",
-    "about": "AgriSmart gives farming advice in your language."
+    "about": "AgriSmart gives farming advice in your language.",
+    "editDetails": "Edit my details"
   },
   "errors": {
     "network": "No internet connection. Please check and try again.",

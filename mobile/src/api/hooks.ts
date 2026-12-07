@@ -71,9 +71,9 @@ export function useUpdateProfile() {
     mutationFn: (update: ProfileUpdate) => api<FarmerProfile>('/farmer/profile', { method: 'PUT', body: { ...update } }),
     onSuccess: (profile, update) => {
       client.setQueryData(keys.profile, profile);
-      if (update.preferred_language) {
-        // Server content (schemes, advice, weather text) is written in the farmer's language:
-        // refetch everything so nothing stays in the previous language.
+      if (update.preferred_language || update.location) {
+        // Server content (schemes, advice, weather) depends on the farmer's language and place:
+        // refetch everything so nothing stays in the previous one.
         void client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== keys.profile[0] });
       } else {
         void client.invalidateQueries({ queryKey: keys.weather });
@@ -116,6 +116,22 @@ export function useStartCycle(farmId: string) {
   return useMutation({
     mutationFn: (cycle: Pick<CropCycle, 'crop_slug' | 'season' | 'sowing_date' | 'area_acres'>) =>
       api<CropCycle>(`/farms/${farmId}/cycles`, { method: 'POST', body: { ...cycle } }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: keys.cycles });
+      void client.invalidateQueries({ queryKey: keys.calendar });
+    },
+  });
+}
+
+/** Marking a crop harvested also removes its remaining calendar tasks. */
+export function useHarvestCycle() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, yieldQuintals }: { id: string; yieldQuintals?: number }) =>
+      api<CropCycle>(`/farms/cycles/${id}`, {
+        method: 'PATCH',
+        body: { status: 'harvested', actual_yield_quintals: yieldQuintals },
+      }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.cycles });
       void client.invalidateQueries({ queryKey: keys.calendar });

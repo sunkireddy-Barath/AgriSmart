@@ -10,7 +10,10 @@ import { useDeviceLocation } from '@/hooks/useDeviceLocation';
 
 const IRRIGATION: Irrigation[] = ['rainfed', 'canal', 'borewell', 'drip', 'sprinkler'];
 
-/** Only what advice really needs: name, place, farm size, water. Everything else is optional. */
+/**
+ * Only what advice really needs: name, place, farm size, water. Everything else is optional.
+ * Opened again from the profile tab, it edits name and place; farms are edited on the farm tab.
+ */
 export default function Onboarding() {
   const profile = useProfile();
   // The form starts from whatever the profile already holds (e.g. a re-onboarding).
@@ -23,6 +26,7 @@ function OnboardingForm({ profile }: { profile: FarmerProfile }) {
   const updateProfile = useUpdateProfile();
   const saveFarm = useSaveFarm();
   const { locate, locating, denied } = useDeviceLocation();
+  const editing = profile.profile_complete;
 
   const [name, setName] = useState(profile.name);
   const [state, setState] = useState(profile.location?.state ?? '');
@@ -44,7 +48,7 @@ function OnboardingForm({ profile }: { profile: FarmerProfile }) {
   }
 
   const area = Number(acres.replace(',', '.'));
-  const valid = name.trim().length > 0 && state.trim().length > 1 && district.trim().length > 1 && area > 0;
+  const valid = name.trim().length > 0 && state.trim().length > 1 && district.trim().length > 1 && (editing || area > 0);
 
   async function finish() {
     setError(null);
@@ -54,6 +58,10 @@ function OnboardingForm({ profile }: { profile: FarmerProfile }) {
         birth_year: birthYear ? Number(birthYear) : undefined,
         location: { state, district, village, ...(coords ?? {}) },
       });
+      if (editing) {
+        router.back();
+        return;
+      }
       await saveFarm.mutateAsync({ name: '', area_acres: area, soil_type: null, irrigation });
       router.replace('/(tabs)');
     } catch (e) {
@@ -62,8 +70,8 @@ function OnboardingForm({ profile }: { profile: FarmerProfile }) {
   }
 
   return (
-    <Screen title={t('onboarding.title')} back={false}>
-      <AppText muted>{t('onboarding.subtitle')}</AppText>
+    <Screen title={t(editing ? 'profile.editDetails' : 'onboarding.title')} back={editing}>
+      {editing ? null : <AppText muted>{t('onboarding.subtitle')}</AppText>}
       <Field label={t('onboarding.name')} value={name} onChangeText={setName} autoComplete="name" />
 
       <Card>
@@ -75,13 +83,17 @@ function OnboardingForm({ profile }: { profile: FarmerProfile }) {
         <Field label={`${t('onboarding.village')} ${t('common.optional')}`} value={village} onChangeText={setVillage} />
       </Card>
 
-      <Field label={t('onboarding.farmSize')} value={acres} onChangeText={setAcres} keyboardType="decimal-pad" />
-      <AppText variant="bodyStrong">{t('onboarding.waterSource')}</AppText>
-      <Choice
-        options={IRRIGATION.map((value) => ({ value, label: t(`irrigation.${value}`) }))}
-        value={irrigation}
-        onChange={setIrrigation}
-      />
+      {editing ? null : (
+        <>
+          <Field label={t('onboarding.farmSize')} value={acres} onChangeText={setAcres} keyboardType="decimal-pad" />
+          <AppText variant="bodyStrong">{t('onboarding.waterSource')}</AppText>
+          <Choice
+            options={IRRIGATION.map((value) => ({ value, label: t(`irrigation.${value}`) }))}
+            value={irrigation}
+            onChange={setIrrigation}
+          />
+        </>
+      )}
       <Field
         label={`${t('onboarding.birthYear')} ${t('common.optional')}`}
         value={birthYear}
@@ -90,8 +102,8 @@ function OnboardingForm({ profile }: { profile: FarmerProfile }) {
       />
       {error ? <Notice tone="danger">{errorText(error)}</Notice> : null}
       <Button
-        label={t('onboarding.finish')}
-        icon="arrow-right"
+        label={t(editing ? 'common.save' : 'onboarding.finish')}
+        icon={editing ? 'content-save' : 'arrow-right'}
         onPress={finish}
         disabled={!valid}
         loading={updateProfile.isPending || saveFarm.isPending}

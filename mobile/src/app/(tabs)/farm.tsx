@@ -1,10 +1,45 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
 
-import { useCropCatalog, useCycles, useFarms, useSoilRecords } from '@/api/hooks';
+import { ApiError } from '@/api/client';
+import { useCropCatalog, useCycles, useFarms, useHarvestCycle, useSoilRecords } from '@/api/hooks';
 import type { CropCycle, Farm, Language } from '@/api/types';
-import { AppText, Button, Card, ErrorState, Loading, Row, Screen } from '@/components/ui';
+import { AppText, Button, Card, ErrorState, Field, Loading, Notice, Row, Screen, useErrorText } from '@/components/ui';
+import { parseNumber } from '@/format';
 import { colors, spacing } from '@/theme';
+
+function CycleRow({ cycle, name }: { cycle: CropCycle; name: string }) {
+  const { t } = useTranslation();
+  const errorText = useErrorText();
+  const harvest = useHarvestCycle();
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState('');
+  const quintals = parseNumber(amount);
+  const invalid = amount.trim() !== '' && !(quintals >= 0);
+  const error = harvest.error instanceof ApiError ? harvest.error.code : harvest.error ? 'generic' : null;
+
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <AppText>
+        {name} · {t(`season.${cycle.season}`)} · {cycle.sowing_date}
+      </AppText>
+      {open ? (
+        <>
+          <Field label={`${t('farm.harvestYield')} ${t('common.optional')}`} value={amount} onChangeText={setAmount}
+                 keyboardType="decimal-pad" />
+          {error ? <Notice tone="danger">{errorText(error)}</Notice> : null}
+          <Button label={t('farm.confirmHarvest')} icon="check" loading={harvest.isPending} disabled={invalid}
+                  onPress={() => harvest.mutate({ id: cycle.id, yieldQuintals: amount.trim() ? quintals : undefined })} />
+          <Button label={t('common.cancel')} variant="ghost" onPress={() => setOpen(false)} />
+        </>
+      ) : (
+        <Button label={t('farm.markHarvested')} icon="basket-check-outline" variant="ghost" onPress={() => setOpen(true)} />
+      )}
+    </View>
+  );
+}
 
 function FarmCard({ farm, cycles }: { farm: Farm; cycles: CropCycle[] }) {
   const { t, i18n } = useTranslation();
@@ -24,6 +59,8 @@ function FarmCard({ farm, cycles }: { farm: Farm; cycles: CropCycle[] }) {
         {t(`irrigation.${farm.irrigation}`)}
         {farm.soil_type ? ` · ${t(`soil.${farm.soil_type}`)}` : ''}
       </AppText>
+      <Button label={t('farm.editFarm')} icon="pencil-outline" variant="ghost"
+              onPress={() => router.push({ pathname: '/add-farm', params: { farmId: farm.id } })} />
 
       <AppText variant="bodyStrong" style={{ marginTop: spacing.sm }}>{t('farm.soilTest')}</AppText>
       {latest ? (
@@ -38,11 +75,7 @@ function FarmCard({ farm, cycles }: { farm: Farm; cycles: CropCycle[] }) {
 
       <AppText variant="bodyStrong" style={{ marginTop: spacing.sm }}>{t('farm.crops')}</AppText>
       {cycles.length ? (
-        cycles.map((cycle) => (
-          <AppText key={cycle.id}>
-            {cropName(cycle.crop_slug)} · {t(`season.${cycle.season}`)} · {cycle.sowing_date}
-          </AppText>
-        ))
+        cycles.map((cycle) => <CycleRow key={cycle.id} cycle={cycle} name={cropName(cycle.crop_slug)} />)
       ) : (
         <AppText muted>{t('farm.noCrops')}</AppText>
       )}

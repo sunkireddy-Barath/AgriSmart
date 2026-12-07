@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Switch } from 'react-native';
 
@@ -18,7 +19,7 @@ export default function ProfileTab() {
   const update = useUpdateProfile();
 
   if (!profile.data) return <Loading />;
-  const { name, phone, location, notification_preferences: prefs } = profile.data;
+  const { name, phone, email, location, notification_preferences: prefs } = profile.data;
 
   async function switchLanguage(code: (typeof LANGUAGES)[number]['code']) {
     await chooseLanguage(code); // the whole UI switches immediately
@@ -29,8 +30,10 @@ export default function ProfileTab() {
     <Screen title={t('profile.title')} back={false}>
       <Card>
         <AppText variant="title">{name}</AppText>
-        <AppText muted>{phone}</AppText>
+        <AppText muted>{phone || email}</AppText>
         {location ? <AppText>{[location.village, location.district, location.state].filter(Boolean).join(', ')}</AppText> : null}
+        <Button label={t('profile.editDetails')} icon="pencil-outline" variant="ghost"
+                onPress={() => router.push('/onboarding')} />
       </Card>
 
       <AppText variant="title">{t('profile.language')}</AppText>
