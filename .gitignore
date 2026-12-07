@@ -17,6 +17,7 @@ __pycache__/
 dist/
 web-build/
 *.tsbuildinfo
+*.egg-info/
 next-env.d.ts
 
 # --- Trained weights, datasets and databases are large: kept out of git ---
