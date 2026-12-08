@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { setFarmerActive } from "@/app/actions/admin";
+import { resetFarmerPin, setFarmerActive } from "@/app/actions/admin";
 import { Badge, ErrorPanel, FilterBar, formatDate, formatNumber, Input, PageHeader, Pagination, Select, Table, Td } from "@/components/ui";
 import { api } from "@/lib/api";
 import { LANGUAGES } from "@/lib/languages";
@@ -43,6 +43,10 @@ export default async function FarmersPage(props: PageProps<"/farmers">) {
                     <input type="hidden" name="active" value={String(!f.is_active)} />
                     <Badge tone={f.is_active ? "good" : "critical"}>{f.is_active ? "Active" : "Disabled"}</Badge>
                     <button className="text-xs text-info hover:underline">{f.is_active ? "Disable" : "Enable"}</button>
+                  </form>
+                  <form action={resetFarmerPin}>
+                    <input type="hidden" name="id" value={f.id} />
+                    <button className="text-xs text-info hover:underline" title="For a forgotten PIN: the farmer chooses a new one at the next sign-in">Reset PIN</button>
                   </form>
                 </Td>
               </tr>

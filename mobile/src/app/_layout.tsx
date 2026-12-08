@@ -2,18 +2,21 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
+import { Modal } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
 import { SessionProvider, useSession } from '@/auth/session';
+import { LockScreen } from '@/components/LockScreen';
 import { Loading } from '@/components/ui';
 import { colors } from '@/theme';
 import { ConversationProvider } from '@/voice/conversation';
 
 function RootNavigator() {
-  const { status } = useSession();
+  const { status, locked } = useSession();
   if (status === 'loading') return <Loading />;
   return (
+    <>
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Protected guard={status === 'needsLanguage'}>
         <Stack.Screen name="welcome" />
@@ -40,6 +43,11 @@ function RootNavigator() {
         <Stack.Screen name="support" />
       </Stack.Protected>
     </Stack>
+      {/* A modal, not a route: unlocking returns the farmer to where they were. */}
+      <Modal visible={locked && status === 'signedIn'} onRequestClose={() => undefined}>
+        <LockScreen />
+      </Modal>
+    </>
   );
 }
 

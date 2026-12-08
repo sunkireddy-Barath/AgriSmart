@@ -695,3 +695,55 @@ async def test_email_only_deployment_switches_phone_login_off(client, monkeypatc
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()
+
+
+# --- PIN sign-in ---------------------------------------------------------------------------
+
+async def test_pin_sign_in_unlock_lockout_and_admin_reset(client, admin):
+    phone = "9012345601"
+
+    async def has_pin():
+        return (await client.post(f"{API}/auth/pin/status", json={"phone": phone})).json()["has_pin"]
+
+    async def sign_in(pin):
+        return await client.post(f"{API}/auth/pin", json={"phone": phone, "pin": pin, "language": "ta"})
+
+    assert await has_pin() is False
+    created = await sign_in("4821")
+    assert created.status_code == 200, created.text
+    assert created.json()["is_new_user"] is True and await has_pin() is True
+    headers = {"Authorization": f"Bearer {created.json()['access_token']}"}
+
+    assert (await sign_in("4821")).json()["is_new_user"] is False
+    assert (await client.post(f"{API}/auth/pin/unlock", headers=headers, json={"pin": "4821"})).status_code == 204
+    wrong = await client.post(f"{API}/auth/pin/unlock", headers=headers, json={"pin": "0000"})
+    assert wrong.status_code == 422 and wrong.json()["error"]["code"] == "pin_invalid"
+
+    codes = [(await sign_in("0000")).json()["error"]["code"] for _ in range(4)]
+    assert codes == ["pin_invalid"] * 3 + ["pin_locked"]
+    assert (await sign_in("4821")).json()["error"]["code"] == "pin_locked"  # even the right one
+
+    farmer_id = (await client.get(f"{API}/farmer/profile", headers=headers)).json()["id"]
+    reset = await client.post(f"{API}/admin/farmers/{farmer_id}/reset-pin", headers=admin)
+    assert reset.status_code == 204, reset.text
+    assert await has_pin() is False
+    refresh = await client.post(f"{API}/auth/refresh", json={"refresh_token": created.json()["refresh_token"]})
+    assert refresh.status_code == 401  # signed out everywhere
+    assert (await sign_in("7777")).status_code == 200
+
+
+async def test_demo_login_code_cannot_get_past_a_pin(client, monkeypatch):
+    from app.core.config import get_settings
+
+    phone = "9012345602"
+    await client.post(f"{API}/auth/pin", json={"phone": phone, "pin": "1357"})
+    monkeypatch.setattr(get_settings(), "demo_login", True)
+    code = (await client.post(f"{API}/auth/otp", json={"phone": phone})).json()["dev_otp"]
+    response = await client.post(f"{API}/auth/login", json={"phone": phone, "otp": code})
+    assert response.status_code == 401 and response.json()["error"]["code"] == "pin_required"
+
+
+async def test_pin_must_be_four_digits(client):
+    for pin in ("123", "12345", "12a4"):
+        response = await client.post(f"{API}/auth/pin", json={"phone": "9012345603", "pin": pin})
+        assert response.status_code == 422

@@ -1,7 +1,8 @@
 """Login flows.
 
-Farmers never handle passwords: a one-time code is sent to their phone (SMS) or e-mail address
-and the first successful login creates their account. Admins use email + password.
+The app signs farmers in with their mobile number and a 4-digit PIN; the first sign-in for a
+number creates the account and sets the PIN. One-time codes (SMS or e-mail) remain available to
+other clients. Admins use email + password.
 """
 
 import logging
@@ -15,7 +16,7 @@ from app.auth.models import AuthSession, OtpCode, User
 from app.auth.schemas import TokenPair
 from app.core.config import get_settings
 from app.core.database import utcnow
-from app.core.errors import ServiceUnavailable, TooManyRequests, Unauthorized
+from app.core.errors import InvalidInput, ServiceUnavailable, TooManyRequests, Unauthorized
 from app.core.language import Language
 from app.core.security import (
     Role,
@@ -35,6 +36,10 @@ _DUMMY_PASSWORD_HASH = hash_password("timing-equaliser-not-a-real-password")
 
 
 logger = logging.getLogger(__name__)
+
+# A 4-digit PIN has only 10,000 values, so guessing is stopped by the lockout.
+PIN_MAX_ATTEMPTS = 5
+PIN_LOCK = timedelta(minutes=15)
 
 
 @dataclass(slots=True)
@@ -125,7 +130,59 @@ async def login_farmer(
         user, is_new = await get_or_create_farmer_user_by_email(session, identifier, language)
     else:
         user, is_new = await get_or_create_farmer_user(session, identifier, language, Channel.APP)
+    # DEMO_LOGIN shows the code to whoever asks, so it must not get past a PIN.
+    if get_settings().demo_login and user.password_hash:
+        raise Unauthorized("Sign in with your PIN", code="pin_required")
     return await _issue_tokens(session, user, user_agent, is_new_user=is_new)
+
+
+async def has_pin(session: AsyncSession, phone: str) -> bool:
+    return bool(await session.scalar(select(User.password_hash).where(User.phone == phone)))
+
+
+async def check_pin(session: AsyncSession, user: User, pin: str) -> None:
+    """Verify a PIN, counting failures. Errors are not 401: the app would refresh and retry."""
+    await session.refresh(user, with_for_update=True)
+    if not user.password_hash:
+        raise InvalidInput("No PIN is set", code="pin_not_set")
+    if user.pin_locked_until and user.pin_locked_until > utcnow():
+        raise TooManyRequests("Too many wrong PINs. Try again later.", code="pin_locked")
+    if not verify_password(user.password_hash, pin):
+        user.pin_failed_attempts += 1
+        locked = user.pin_failed_attempts >= PIN_MAX_ATTEMPTS
+        if locked:
+            user.pin_failed_attempts = 0
+            user.pin_locked_until = utcnow() + PIN_LOCK
+        await session.commit()  # persist the failed attempt
+        if locked:
+            raise TooManyRequests("Too many wrong PINs. Try again later.", code="pin_locked")
+        raise InvalidInput("Wrong PIN", code="pin_invalid")
+    user.pin_failed_attempts = 0
+    user.pin_locked_until = None
+    await session.commit()
+
+
+async def login_with_pin(
+    session: AsyncSession, phone: str, pin: str, language: Language, user_agent: str | None
+) -> TokenPair:
+    user, is_new = await get_or_create_farmer_user(session, phone, language, Channel.APP)
+    if user.password_hash:
+        await check_pin(session, user, pin)
+    else:
+        user.password_hash = hash_password(pin)
+    return await _issue_tokens(session, user, user_agent, is_new_user=is_new)
+
+
+async def reset_pin(session: AsyncSession, user: User) -> None:
+    """For a forgotten PIN: signs the farmer out everywhere; the next sign-in sets a new one."""
+    user.password_hash = None
+    user.pin_failed_attempts = 0
+    user.pin_locked_until = None
+    await session.execute(
+        update(AuthSession)
+        .where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))
+        .values(revoked_at=utcnow())
+    )
 
 
 async def get_or_create_farmer_user_by_email(

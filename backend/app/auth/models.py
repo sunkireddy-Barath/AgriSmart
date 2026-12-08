@@ -9,7 +9,8 @@ from app.core.security import Role
 
 
 class User(IdMixin, TimestampMixin, Base):
-    """Login identity. Farmers sign in by phone (OTP); admins by email and password."""
+    """Login identity. Farmers sign in by phone and PIN (or a one-time code); admins by email
+    and password. `password_hash` holds the admin password or the farmer PIN (Argon2)."""
 
     __tablename__ = "users"
 
@@ -19,6 +20,8 @@ class User(IdMixin, TimestampMixin, Base):
     password_hash: Mapped[str | None] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     last_login_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    pin_failed_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    pin_locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
 
 class AuthSession(IdMixin, TimestampMixin, Base):

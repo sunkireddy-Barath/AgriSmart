@@ -27,6 +27,7 @@ from app.admin.schemas import (
 )
 from app.auth.dependencies import AdminPrincipal, DbSession, require_admin
 from app.auth.models import User
+from app.auth.service import reset_pin
 from app.core.config import get_settings
 from app.core.database import utcnow
 from app.core.errors import InvalidInput, NotFound, ServiceUnavailable
@@ -130,6 +131,26 @@ async def list_farmers(
         for f, st, dist, login, active, email, farms, acres in rows
     ]
     return Page(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.post("/farmers/{farmer_id}/reset-pin", status_code=status.HTTP_204_NO_CONTENT)
+async def reset_farmer_pin(
+    farmer_id: uuid.UUID, admin: AdminPrincipal, session: DbSession, request: Request
+) -> None:
+    farmer = await session.get(Farmer, farmer_id)
+    if farmer is None:
+        raise NotFound("Farmer not found")
+    await reset_pin(session, await session.get(User, farmer.user_id))
+    record_audit(
+        session,
+        actor_user_id=admin.user_id,
+        action="farmer.reset_pin",
+        entity="farmer",
+        entity_id=farmer_id,
+        details={},
+        request=request,
+    )
+    await session.commit()
 
 
 @router.patch("/farmers/{farmer_id}/status", status_code=status.HTTP_204_NO_CONTENT)

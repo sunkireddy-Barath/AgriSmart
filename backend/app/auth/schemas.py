@@ -63,6 +63,29 @@ class FarmerLogin(_Identity):
     language: Language = Language.ENGLISH
 
 
+Pin = Annotated[str, Field(pattern=r"^\d{4}$")]
+
+
+class PinStatusRequest(BaseModel):
+    phone: PhoneNumber
+
+
+class PinStatus(BaseModel):
+    has_pin: bool
+
+
+class PinLogin(BaseModel):
+    """The first sign-in for a number sets its PIN; later ones must match it."""
+
+    phone: PhoneNumber
+    pin: Pin
+    language: Language = Language.ENGLISH
+
+
+class PinUnlock(BaseModel):
+    pin: Pin
+
+
 class AdminLogin(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)

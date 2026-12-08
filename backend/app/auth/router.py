@@ -4,13 +4,18 @@ from fastapi import APIRouter, Depends, Header, Request, status
 
 from app.admin.audit import record_audit
 from app.auth import service
-from app.auth.dependencies import DbSession
+from app.auth.dependencies import CurrentFarmer, DbSession
+from app.auth.models import User
 from app.auth.schemas import (
     AdminLogin,
     FarmerLogin,
     LoginMethods,
     OtpRequest,
     OtpRequested,
+    PinLogin,
+    PinStatus,
+    PinStatusRequest,
+    PinUnlock,
     RefreshRequest,
     TokenPair,
 )
@@ -41,6 +46,27 @@ async def login(body: FarmerLogin, session: DbSession, user_agent: UserAgent = N
     return await service.login_farmer(
         session, body.identifier, body.otp, body.language, user_agent, body.via
     )
+
+
+@router.post("/pin/status", dependencies=[Depends(rate_limit("pin_status", 20))])
+async def pin_status(body: PinStatusRequest, session: DbSession) -> PinStatus:
+    """Tells the app whether to ask for the PIN or to create one."""
+    return PinStatus(has_pin=await service.has_pin(session, body.phone))
+
+
+@router.post("/pin", dependencies=[Depends(rate_limit("login", 10))])
+async def pin_login(body: PinLogin, session: DbSession, user_agent: UserAgent = None) -> TokenPair:
+    return await service.login_with_pin(session, body.phone, body.pin, body.language, user_agent)
+
+
+@router.post(
+    "/pin/unlock",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(rate_limit("pin_unlock", 20))],
+)
+async def pin_unlock(body: PinUnlock, farmer: CurrentFarmer, session: DbSession) -> None:
+    """Asked every time the app is opened."""
+    await service.check_pin(session, await session.get(User, farmer.user_id), body.pin)
 
 
 @router.post("/admin/login", dependencies=[Depends(rate_limit("admin_login", 5))])

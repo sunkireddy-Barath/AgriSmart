@@ -51,6 +51,15 @@ export async function setFarmerActive(form: FormData): Promise<void> {
   revalidatePath("/farmers");
 }
 
+export async function resetFarmerPin(form: FormData): Promise<void> {
+  try {
+    await api.post(`/admin/farmers/${text(form, "id")}/reset-pin`);
+  } catch (error) {
+    unstable_rethrow(error);
+  }
+  revalidatePath("/farmers");
+}
+
 // --- Support desk -------------------------------------------------------------------------
 
 export async function replyToFarmer(_: ActionState, form: FormData): Promise<ActionState> {

@@ -21,27 +21,19 @@
   },
   "login": {
     "title": "Sign in with your mobile number",
-    "noPassword": "No password needed. We send a code by SMS.",
     "phone": "Mobile number",
     "phonePlaceholder": "10-digit number",
-    "sendCode": "Send code",
-    "codeTitle": "Enter the 6-digit code",
-    "codeSent": "We sent a code to {{phone}}.",
-    "verify": "Continue",
-    "resend": "Send code again",
     "changeNumber": "Change number",
-    "devCode": "Test code: {{code}}",
-    "titleEmail": "Sign in with your e-mail",
-    "noPasswordEmail": "No password needed. We e-mail you a code.",
-    "email": "E-mail address",
-    "emailPlaceholder": "name@example.com",
-    "codeSentEmail": "We sent a code to {{email}}.",
-    "useEmail": "Use e-mail instead",
-    "usePhone": "Use mobile number instead",
-    "changeEmail": "Change e-mail",
     "server": "Server",
     "serverHint": "Only change this if you were given a different server address.",
-    "saveServer": "Save"
+    "saveServer": "Save",
+    "pin": "4-digit PIN",
+    "pinTitle": "Enter your PIN",
+    "createPin": "Create a 4-digit PIN",
+    "confirmPin": "Enter the PIN again",
+    "pinMismatch": "The two PINs do not match.",
+    "unlock": "Open",
+    "forgotHelp": "Forgot your PIN? Ask the AgriSmart team to reset it."
   },
   "onboarding": {
     "title": "About you and your farm",
@@ -397,7 +389,10 @@
     "tts_unavailable": "Read-aloud with AgriSmart voices is not available yet.",
     "service_busy": "AgriSmart is busy right now. Please try again in a moment.",
     "sms_unavailable": "We could not send the login code. Check the number and try again.",
-    "server_down": "The AgriSmart server is not running right now. Please try again later."
+    "server_down": "The AgriSmart server is not running right now. Please try again later.",
+    "pin_invalid": "That PIN is not correct.",
+    "pin_locked": "Too many wrong PINs. Please try again after 15 minutes.",
+    "pin_not_set": "Please sign in again and create a new PIN."
   },
   "voice": {
     "title": "Voice",
