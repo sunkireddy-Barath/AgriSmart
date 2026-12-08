@@ -30,6 +30,34 @@ jobs:
       - run: ruff check app
       - run: pytest -q
 
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:ci-only@localhost:5432/postgres
+      JWT_SECRET: ci-only-secret-that-is-long-enough-for-hs256
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - run: pip install -e .
+      - run: alembic upgrade head
+
   mobile:
     runs-on: ubuntu-latest
     timeout-minutes: 20
