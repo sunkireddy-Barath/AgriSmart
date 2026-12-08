@@ -179,6 +179,9 @@ class FallbackProvider:
         return backup or observations
 
 
+_agmarknet: MarketPriceProvider | None = None
+
+
 def get_market_provider() -> MarketPriceProvider:
     settings = get_settings()
     primary = _primary_provider()

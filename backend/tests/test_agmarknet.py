@@ -74,6 +74,16 @@ async def test_no_report_in_lookback_window_means_no_prices(monkeypatch):
     assert await provider.fetch(commodity="Tomato", state="Tamil Nadu") == []
 
 
+def test_the_configured_agmarknet_provider_can_be_built(monkeypatch):
+    from app.core.config import get_settings
+    from app.market.providers import get_market_provider
+
+    monkeypatch.setattr(get_settings(), "market_provider", "agmarknet")
+    monkeypatch.setattr(get_settings(), "data_gov_in_api_key", None)
+    first = get_market_provider()
+    assert first.name and get_market_provider() is first  # one shared report cache
+
+
 def test_market_names_are_tidied():
     from app.market.agmarknet import _clean
 
